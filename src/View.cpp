@@ -868,9 +868,8 @@ namespace wc
 			// who it is
 			if (_flip >= 1 && _away < 0) {
 				const float  a = Smooth(Part(_faceAt, 0.02f, 0.25f));
-				const ImVec2 at(cardAt.x + cw * 0.5f + 54 * _u, cardAt.y - 128 * _u);
+				const ImVec2 at(cardAt.x + cw * 0.5f + 54 * _u, cardAt.y - 178 * _u);
 				const float  dx = (1 - a) * 24 * _u, room = (_size.x - at.x) / _u - 40;
-				Text(_fonts.big, 92, at + ImVec2(dx, 0), Fade(col, a), Code(card.rarity), 0, 0.02f);
 				Text(Face(30), 30, at + ImVec2(dx, 104 * _u), Fade(col, a), Upper(_host->T(std::string("rarity.") + Lower(Code(card.rarity)))), 0, 0.10f, room);
 				_dl->AddRectFilled(at + ImVec2(dx, 150 * _u), at + ImVec2(dx + 64 * _u, 153 * _u), Fade(col, a * 0.7f));
 				Text(_fonts.big, 46, at + ImVec2(dx, 166 * _u), Fade(kText, a), card.name, 0, 0, room);
@@ -1310,8 +1309,8 @@ namespace wc
 			if ((_selShown && _sel == static_cast<int>(i)) || (over && n > 0)) {
 				_dl->AddRect(ca - ImVec2(4, 4) * _u, cb + ImVec2(4, 4) * _u, Accent(), 6 * _u, 0, 2.5f * _u);
 			}
-			const float cr = Text(Face(23), 23, ImVec2(ca.x + 2 * _u, cb.y + 10 * _u), n ? c : Fade(c, 0.55f), Code(card.rarity), 0, 0.03f);
-			Text(Face(23), 23, ImVec2(ca.x + cr + 12 * _u, cb.y + 10 * _u), n ? kText : kTextMuted, n || !_look.hideNames ? card.name : "???", 0, 0, (cw - cr) / _u - 14);
+			// (no rarity here or next to a card shown big: it's on the card itself)
+			Text(Face(23), 23, ImVec2(p.c.x, cb.y + 10 * _u), n ? kText : kTextMuted, n || !_look.hideNames ? card.name : "???", 0.5f, 0, cw / _u - 4);
 			if (n > 0 && ((over && _in.pressed && !_ate) || (confirm && _selShown && _sel == static_cast<int>(i)))) {
 				_ate = true;
 				_view = card.id;
@@ -1411,9 +1410,8 @@ namespace wc
 		}
 		Sparkles(a_dt);
 
-		const ImVec2 t(mid.x + w * 0.5f + 62 * _u, mid.y - 190 * _u);
+		const ImVec2 t(mid.x + w * 0.5f + 62 * _u, mid.y - 240 * _u);
 		const float  room = (_size.x - t.x) / _u - 30;
-		Text(_fonts.big, 100, t, Fade(col, in), Code(card.rarity), 0, 0.02f);
 		Text(Face(30), 30, t + ImVec2(0, 112 * _u), Fade(col, in), Upper(_host->T(std::string("rarity.") + Lower(Code(card.rarity)))), 0, 0.10f, room);
 		_dl->AddRectFilled(t + ImVec2(0, 160 * _u), t + ImVec2(64 * _u, 163 * _u), Fade(col, in * 0.7f));
 		Text(_fonts.big, 50, t + ImVec2(0, 176 * _u), Fade(kText, in), card.name, 0, 0, room);
