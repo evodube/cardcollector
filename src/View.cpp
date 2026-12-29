@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -87,14 +87,6 @@ namespace wc
 		int Tier(Rarity a_r)  // how much fuss is made of it
 		{
 			return a_r <= Rarity::R ? 0 : a_r <= Rarity::SR ? 1 : a_r == Rarity::SSR ? 2 : 3;
-		}
-
-		std::string Percent(float a_x)
-		{
-			char b[16];
-			const float p = a_x * 100;
-			std::snprintf(b, sizeof b, p >= 10 ? "%.0f%%" : p >= 1 ? "%.1f%%" : "%.2f%%", p);
-			return b;
 		}
 	}
 
@@ -229,7 +221,41 @@ namespace wc
 			const float k = 0.25f + 0.06f * std::sin(_time * 5);
 			Mesh(a_p, w, a_h, ImGui::GetIO().Fonts->TexID, [&](float, float v) { return Fade(Shade(RarityColor(a_card.rarity), k * (1.3f - v * 0.6f)), (a_tint >> 24) / 255.0f); }, white, white, 0, 1, r);
 		}
-		// nothing's laid over the picture, whatever its rarity: a card always looks the way it was made
+		// From SSR up the card is foil: light on tiny facets, running over it as it moves. It only ever adds light, a band at a
+		// time: the picture's own colors stay as they are. Anything below SSR is the picture and nothing else.
+		const int   level = static_cast<int>(a_card.rarity) - static_cast<int>(Rarity::SSR);
+		const float al = (a_tint >> 24) / 255.0f * _look.foilPct / 60.0f;
+		if (!pic.id || level < 0 || al <= 0 || a_h < 150 * _u) {
+			return;
+		}
+		// seen up close, the card's engraved like a textured trading card; small, its ridges would only flicker, so it's
+		// facets there. An LR has both.
+		const bool  close = a_h > 420 * _u;
+		const float lean = a_p.yaw * 0.95f + a_p.pitch * 0.7f;
+		const float hue = level == 0 ? 0.16f : level == 1 ? 0.45f : 0.60f;
+		const auto  shine = [&](const Pic& a_tex, float a_strength, float a_base, float a_wide) {
+			if (!a_tex.id) {
+				return;
+			}
+			for (int layer = 0; layer < 2; ++layer) {
+				// each half of the pattern catches the light at its own moment, so parts of it light up in turn
+				const float way = layer ? -0.75f : 1.0f;
+				const float pos = lean * way + _time * 0.055f * way + layer * 0.37f + a_card.id.size() * 0.13f;
+				Mesh(a_p, w, a_h, a_tex.id, [&](float u, float v) {
+					const float x = u * 0.75f + v * (layer ? -0.45f : 0.55f) - pos;
+					const float band = std::pow(0.5f + 0.5f * std::cos(x * 2 * kPi * 1.15f), a_wide);
+					return Hue(u * 0.8f + v * 0.6f + pos, hue, 1.0f, Clamp01((a_base + band) * a_strength * al));
+				}, ImVec2(layer * 0.5f, 0), ImVec2(layer * 0.5f + 0.5f, 1), 0, 1, r);
+			}
+		};
+		_host->AddLight(_dl, true);
+		if (close) {
+			shine(_host->Etched(a_card, static_cast<int>(a_h)), level == 0 ? 0.44f : level == 1 ? 0.50f : 0.54f, 0.22f, 3.0f);
+		}
+		if (!close || level == 2) {
+			shine(_host->Art(Art::Holo), close ? 0.34f : 0.40f, 0.05f, 5.0f);
+		}
+		_host->AddLight(_dl, false);
 	}
 
 	void View::CardBack(const Pose& a_p, float a_h, const CardSet& a_set, float a_light, ImU32 a_tint)
@@ -257,7 +283,7 @@ namespace wc
 		}
 	}
 
-	// The wrapper: the set's own picture, or foil in its colour with a card and its name on the front, and the odds on the back
+	// The wrapper: the set's own picture, or foil in its color with its name, an emblem and the count on the front, and nothing on the back
 	void View::Pack(const Pose& a_p, float a_h, bool a_front, float a_v0, float a_v1, float a_light, float a_alpha, float a_u0, float a_u1)
 	{
 		const float w = a_h * kPack;
@@ -296,84 +322,40 @@ namespace wc
 			return;
 		}
 
-		// what's printed on it goes through the same turn as the wrapper: drawn flat, then its corners moved
-		// (in the middle of the screen: ImGui leaves out text outside the picture)
+		if (!a_front) {  // plain foil
+			sheen();
+			return;
+		}
+
+		// the emblem in the middle: a patch of the pack's own rectangle, so it turns with it
+		const auto  art = _host->Art(Art::Emblem);
+		const float e = w * 0.98f, ey = 0.012f;
+		if (art.id) {
+			const float  u0 = 0.5f - e / w * 0.5f, u1 = 0.5f + e / w * 0.5f, v0 = 0.5f + ey - e / a_h * 0.5f, v1 = 0.5f + ey + e / a_h * 0.5f;
+			const ImVec2 k(1 / (u1 - u0), 1 / (v1 - v0));  // Mesh wants the picture's edges for the whole rectangle
+			Mesh(a_p, w, a_h, art.id, [&](float, float) { return Fade(IM_COL32_WHITE, a_alpha); }, ImVec2(-u0 * k.x, -v0 * k.y), ImVec2((1 - u0) * k.x, (1 - v0) * k.y), v0, v1, 0, 0, 0, u0, u1);
+		}
+
+		// the set's name and the count: drawn flat in the middle of the screen (ImGui leaves out text outside the picture),
+		// then every corner's moved to where it is on the turned pack
 		const ImVec2 flat = _size * 0.5f;
 		const int    from = _dl->VtxBuffer.Size;
-		const auto move = [&](int a_from) {
-			for (int i = a_from; i < _dl->VtxBuffer.Size; ++i) {
-				auto& q = _dl->VtxBuffer[i];
-				const ImVec2 d = q.pos - flat;
-				q.pos = a_p.At(a_front ? d.x : -d.x, d.y, a_h);
-			}
-		};
-		const float px = a_h / 1024.0f;
-		const float real = _u;
-		_u = px;  // Text sizes: of the pack
+		const float  px = a_h / 1024.0f, real = _u;
+		_u = px;  // text sizes: of the pack
 		const ImU32 ink = Fade(IM_COL32(255, 246, 228, 255), a_alpha), dark = Fade(IM_COL32(12, 8, 18, 255), 0.55f * a_alpha);
-		const auto  print = [&](float a_y, float a_size, const std::string& a_t, float a_space, ImU32 a_c, float a_max) {
+		const auto  print = [&](float a_y, float a_size, const std::string& a_t, float a_space, float a_max) {
 			const float s = (std::min)(1.0f, a_max / (std::max)(1.0f, Width(_fonts.big, a_size, a_t, a_space) / px));
-			Text(_fonts.big, a_size * s, flat + ImVec2(3 * px, (a_y + 4) * px), dark, a_t, 0.5f, a_space);
-			Text(_fonts.big, a_size * s, flat + ImVec2(0, a_y * px), a_c, a_t, 0.5f, a_space);
+			const float y = a_y + a_size * (1 - s) * 0.6f;  // a long name is made smaller, and stays on its line
+			Text(_fonts.big, a_size * s, flat + ImVec2(3 * px, (y + 4) * px), dark, a_t, 0.5f, a_space);
+			Text(_fonts.big, a_size * s, flat + ImVec2(0, y * px), ink, a_t, 0.5f, a_space);
 		};
-		if (a_front) {
-			print(-420, 78, Upper(_set.name), 0.05f, ink, 470);
-			print(312, 50, _host->F("pack.cards", { { "count", std::to_string(_set.perPack) } }), 0.10f, ink, 470);
-			// the rarities it can hold
-			float     total = 0;
-			for (int i = 0; i < kRarities; ++i) {
-				total += _odds[i] > 0 ? Width(_fonts.big, 34, Code(static_cast<Rarity>(i))) / px + 26 : 0;
-			}
-			float x = -(total - 26) * 0.5f;
-			for (int i = 0; i < kRarities; ++i) {
-				if (_odds[i] > 0) {
-					const auto r = static_cast<Rarity>(i);
-					Text(_fonts.big, 34, flat + ImVec2((x + 2) * px, 377 * px), dark, Code(r));
-					x += Text(_fonts.big, 34, flat + ImVec2(x * px, 374 * px), Fade(RarityColor(r), a_alpha), Code(r)) / px + 26;
-				}
-			}
-		} else {
-			print(-330, 54, Upper(_set.name), 0.05f, ink, 430);
-			_dl->AddRectFilled(flat + ImVec2(-205, -240) * px, flat + ImVec2(205, 250) * px, Fade(IM_COL32(10, 8, 16, 255), 0.62f * a_alpha), 14 * px);
-			print(-222, 34, _host->T("pack.odds"), 0.10f, Fade(ink, 0.85f), 380);
-			float y = -160;
-			for (int i = kRarities - 1; i >= 0; --i) {
-				const auto  r = static_cast<Rarity>(i);
-				const float on = _odds[i] > 0 ? 1.0f : 0.35f;
-				Text(_fonts.big, 38, flat + ImVec2(-180, y) * px, Fade(RarityColor(r), a_alpha * on), Code(r));
-				Text(_fonts.medium, 27, flat + ImVec2(-104, y + 7) * px, Fade(ink, 0.85f * on), _host->T(std::string("rarity.") + Lower(Code(r))), 0, 0, 195);
-				Text(_fonts.big, 30, flat + ImVec2(180, y + 5) * px, Fade(ink, on), _odds[i] > 0 ? Percent(_odds[i]) : "-", 1.0f);
-				y += 56;
-			}
-			print(282, 34, _host->F("pack.cards", { { "count", std::to_string(_set.perPack) } }), 0.10f, ink, 400);
-		}
+		print(-388, 88, Upper(_set.name), 0.05f, 480);
+		print(312, 58, Upper(_host->F("pack.cards", { { "count", std::to_string(_set.perPack) } })), 0.12f, 480);
 		_u = real;
-		move(from);
-		if (a_front && _set.cover >= 0 && _set.cover < static_cast<int>(_set.cards.size())) {
-			// a card on the front, its bottom corners inside the print
-			const float ch = a_h * 0.565f;
-			Pose        q = a_p;
-			const float dy = -0.010f * a_h;
-			const auto& card = _set.cards[static_cast<std::size_t>(_set.cover)];
-			// a soft shadow, then the card, both in the pack's own turn: a patch of the pack's rectangle
-			const float cw = ch * kCard;
-			const float u0 = 0.5f - cw / w * 0.5f, u1 = 0.5f + cw / w * 0.5f, v0 = 0.5f + (dy - ch * 0.5f) / a_h, v1 = 0.5f + (dy + ch * 0.5f) / a_h;
-			for (int i = 4; i >= 1; --i) {
-				const float g = 0.008f * i;
-				Mesh(q, w, a_h, solid, [&](float, float) { return Fade(IM_COL32(0, 0, 0, 40), a_alpha); }, white, white, v0 - g * 0.4f, v1 + g, 0, 0, 0, u0 - g, u1 + g);
-			}
-			const float e = 0.006f;
-			Mesh(q, w, a_h, solid, [&](float u, float v) { return Fade(Shade(IM_COL32(255, 226, 160, 255), 0.75f + 0.35f * std::sin((u + v) * 5 + pos * 4)), a_alpha); }, white, white, v0 - e * kPack, v1 + e * kPack, 0, 0, 0, u0 - e, u1 + e);
-			const auto art = _host->Picture(card, static_cast<int>(ch));
-			if (art.id) {
-				ImVec2 c0, c1;
-				Crop(art.w, art.h, kCard, c0, c1);
-				// the picture's edges at the patch's: Mesh wants them for the whole rectangle
-				const ImVec2 k((c1.x - c0.x) / (u1 - u0), (c1.y - c0.y) / (v1 - v0));
-				Mesh(q, w, a_h, art.id, [&](float, float) { return Fade(IM_COL32_WHITE, a_alpha); }, ImVec2(c0.x - u0 * k.x, c0.y - v0 * k.y), ImVec2(c0.x + (1 - u0) * k.x, c0.y + (1 - v0) * k.y), v0, v1, 0, 0, 0, u0, u1);
-			} else {
-				Mesh(q, w, a_h, solid, [&](float, float) { return Fade(IM_COL32(20, 16, 30, 255), a_alpha); }, white, white, v0, v1, 0, 0, 0, u0, u1);
-			}
+		for (int i = from; i < _dl->VtxBuffer.Size; ++i) {
+			auto&        q = _dl->VtxBuffer[i];
+			const ImVec2 d = q.pos - flat;
+			q.pos = a_p.At(d.x, d.y, a_h);
 		}
 		sheen();
 	}
@@ -562,13 +544,12 @@ namespace wc
 	}
 
 	// ================================================================================================ opening a pack
-	void View::Open(const CardSet& a_set, std::vector<int> a_pull, std::vector<char> a_new, std::vector<std::uint32_t> a_count, const Odds& a_chances)
+	void View::Open(const CardSet& a_set, std::vector<int> a_pull, std::vector<char> a_new, std::vector<std::uint32_t> a_count)
 	{
 		_set = a_set;
 		_pull = std::move(a_pull);
 		_new = std::move(a_new);
 		_count = std::move(a_count);
-		_odds = a_chances;
 		_new.resize(_pull.size());
 		_count.resize(_pull.size(), 1);
 		_at = 0;
@@ -597,7 +578,7 @@ namespace wc
 		_step = a_s;
 		_t = 0;
 		switch (a_s) {
-		case StepId::Turn: _host->Play(Sfx::Whoosh, 0.55f, 1.15f); break;
+		case StepId::Turn: _host->Play(Sfx::Whoosh, 0.7f, 1); break;
 		case StepId::Tear: _host->Play(Sfx::Tear, 0.9f, 1); break;
 		case StepId::Rise: _host->Play(Sfx::Slide, 0.7f, 1); break;
 		case StepId::Summary:
@@ -614,7 +595,7 @@ namespace wc
 		if (tier == 0) {
 			return;
 		}
-		_host->Play(tier == 1 ? Sfx::ShineLow : tier == 2 ? Sfx::ShineHigh : Sfx::ShineTop, tier == 1 ? 0.5f : 0.75f, a_r == Rarity::SR ? 1.12f : a_r == Rarity::LR ? 1.06f : 1.0f);
+		_host->Play(static_cast<Sfx>(static_cast<int>(Sfx::ShineS) + static_cast<int>(a_r) - static_cast<int>(Rarity::S)), tier == 1 ? 0.6f : 0.9f, 1);
 		Burst(a_c, a_w, a_h, tier == 1 ? 26 : tier == 2 ? 70 : 130, RarityColor(a_r), tier == 1 ? 260.0f : tier == 2 ? 430.0f : 620.0f);
 		if (a_r == Rarity::LR) {
 			for (int i = 0; i < 6; ++i) {
@@ -827,7 +808,7 @@ namespace wc
 			if (lit > 0) {
 				// (as wide as the card looks while it turns, or there'd be a hole in the light)
 				const float side = _turning ? 0.12f + 0.88f * std::fabs(std::cos(kPi * f)) : 1.0f;
-				Glow(cardAt - ImVec2(cw * side, cardH) * 0.49f, cardAt + ImVec2(cw * side, cardH) * 0.49f, Mix(90, 190, shown) * _u, Fade(card.rarity == Rarity::LR ? Hue(_time * 0.15f, 0.45f, 1, 1) : col, lit));
+				Glow(cardAt - ImVec2(cw * side, cardH) * 0.465f, cardAt + ImVec2(cw * side, cardH) * 0.465f, Mix(90, 190, shown) * _u, Fade(card.rarity == Rarity::LR ? Hue(_time * 0.15f, 0.45f, 1, 1) : col, lit));
 			}
 			// (after the light, which must not fall on the cards)
 			for (int i = 0; i < n; ++i) {
@@ -928,7 +909,7 @@ namespace wc
 				if ((click && _faceAt > 0.15f) || (_look.autoReveal && _faceAt > hold)) {
 					_away = 0;
 					_t = 0;
-					_host->Play(Sfx::Whoosh, 0.3f, 1.5f);
+					_host->Play(Sfx::Deal, 0.6f, 1);
 				}
 			}
 			return;
@@ -971,7 +952,7 @@ namespace wc
 		if (tier >= 2) {
 			Rays(big, 760 * _u, Fade(col, 0.20f), _time * 0.13f, 22);
 		}
-		Glow(big - ImVec2(w, h) * 0.49f, big + ImVec2(w, h) * 0.49f, 130 * _u, Fade(card.rarity == Rarity::LR ? Hue(_time * 0.15f, 0.45f, 1, 1) : col, tier == 0 ? 0.25f : 0.6f));
+		Glow(big - ImVec2(w, h) * 0.465f, big + ImVec2(w, h) * 0.465f, 130 * _u, Fade(card.rarity == Rarity::LR ? Hue(_time * 0.15f, 0.45f, 1, 1) : col, tier == 0 ? 0.25f : 0.6f));
 		Pose p;
 		p.c = big;
 		p.yaw = _tilt.x * 0.24f + (1 - Out(Part(_time - _pickAt, 0, 0.35f))) * 0.7f;
@@ -1422,7 +1403,7 @@ namespace wc
 		if (tier >= 2) {
 			Rays(mid, 860 * _u, Fade(col, 0.20f * in), _time * 0.13f, 24);
 		}
-		Glow(mid - ImVec2(w, h) * 0.49f, mid + ImVec2(w, h) * 0.49f, 140 * _u, Fade(card.rarity == Rarity::LR ? Hue(_time * 0.15f, 0.45f, 1, 1) : col, (tier == 0 ? 0.25f : 0.6f) * in));
+		Glow(mid - ImVec2(w, h) * 0.465f, mid + ImVec2(w, h) * 0.465f, 140 * _u, Fade(card.rarity == Rarity::LR ? Hue(_time * 0.15f, 0.45f, 1, 1) : col, (tier == 0 ? 0.25f : 0.6f) * in));
 		Pose p;
 		p.c = mid;
 		p.yaw = _tilt.x * 0.30f + (1 - in) * 1.1f;

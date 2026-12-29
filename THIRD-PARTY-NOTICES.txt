@@ -1,7 +1,7 @@
-Waifu Cards - third-party notices
+Card Collector - third-party notices
 ==================================
 
-Waifu Cards includes or links the following third-party software. Each is used under
+Card Collector includes or links the following third-party software. Each is used under
 its own licence, reproduced or referenced below.
 
 1. CommonLibF4 (Dear-Modding-FO4/commonlibf4) and commonlib-shared
@@ -15,8 +15,13 @@ its own licence, reproduced or referenced below.
 3. spdlog - Copyright (c) 2016 Gabi Melman - MIT licence
    https://github.com/gabime/spdlog
 4. Barlow Condensed font - The Barlow Project Authors (Jeremy Tribby) - SIL Open Font License 1.1
-   Licence text ships next to the fonts in Data/F4SE/Plugins/WaifuCards/Fonts.
+   Licence text ships next to the fonts in Data/F4SE/Plugins/CardCollector/Fonts.
 5. F4SE Menu Framework API header (optional at run time: the settings page is only added when it is installed)
+
+Sounds, all CC0 1.0 (public domain, no credit asked for - thank you all the same):
+   Casino Audio - Kenney, https://kenney.nl
+   SFX Kit - Wyzowl
+   Micro Pack - CaptSubtle - Melon - Ben Burnes, https://abstractionmusic.com
 
 The keyboard/mouse hooks and the Present hook come from Holosong and Manga Reader, the video
 player from Real Videos (same author, GPL-3.0). The pack's model has the make-up and collision of Fallout 4's own

@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -21,8 +21,8 @@ namespace wc::pictures
 	void Start();  // the threads. After the game's data has loaded
 
 	// Render thread. The picture, about a_height pixels tall; null until it's ready (or if it can't be read). A video
-	// file gives its first picture.
-	Pic Get(const fs::path& a_file, int a_height);
+	// file gives its first picture. a_etched: the card's engraving, made from the picture (Etch.h), in its place.
+	Pic Get(const fs::path& a_file, int a_height, bool a_etched = false);
 
 	void Frame(ID3D11Device* a_device);  // once a frame, before drawing: finished pictures become textures, unused ones go
 	void Clear();                        // everything away (the screens have closed)

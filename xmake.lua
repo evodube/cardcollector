@@ -1,8 +1,8 @@
--- Waifu Cards: collectible card packs for Fallout 4 (F4SE plugin). One DLL for Old-gen (1.10.163), Next-gen (1.10.984)
+-- Card Collector: collectible card packs for Fallout 4 (F4SE plugin). One DLL for Old-gen (1.10.163), Next-gen (1.10.984)
 -- and Anniversary (1.11.x). Built against Dear-Modding CommonLibF4.
 includes("lib/commonlibf4")
 
-set_project("WaifuCards")
+set_project("CardCollector")
 set_version("0.1.0")
 set_license("GPL-3.0")
 set_languages("c++23")
@@ -34,11 +34,11 @@ local common_cxxflags = {
 
 -- Everything that needs the real Windows headers or no game code at all (keyboard/mouse hooks, picture decoding,
 -- the card folders): built on its own, without CommonLib's precompiled header.
-target("WaifuCardsWin", function()
+target("CardCollectorWin", function()
     set_kind("static")
     set_default(false)
-    add_files("src/Input.cpp", "src/Decode.cpp", "src/Cards.cpp")
-    add_headerfiles("src/Input.h", "src/Decode.h", "src/Cards.h")
+    add_files("src/Input.cpp", "src/Decode.cpp", "src/Cards.cpp", "src/Etch.cpp")
+    add_headerfiles("src/Input.h", "src/Decode.h", "src/Cards.h", "src/Etch.h")
     add_includedirs("src")
     add_packages("spdlog")
     add_defines("NOMINMAX", "WIN32_LEAN_AND_MEAN", "_CRT_SECURE_NO_WARNINGS", "_WIN32_WINNT=0x0A00", "WINVER=0x0A00")
@@ -48,9 +48,9 @@ target("WaifuCardsWin", function()
     set_optimize("fastest")
 end)
 
-target("WaifuCards", function()
+target("CardCollector", function()
     add_rules("commonlibf4.plugin", {
-        name = "WaifuCards",
+        name = "CardCollector",
         author = "evodube",
         description = "Collectible card packs for Fallout 4",
         plugin_template = path.join(os.projectdir(), "res/commonlibf4-plugin.cpp.in"),
@@ -59,7 +59,7 @@ target("WaifuCards", function()
     -- don't run `xmake install` after every build (CI has no game folder)
     set_values("commonlib.plugin.install", false)
 
-    add_deps("WaifuCardsWin")
+    add_deps("CardCollectorWin")
     add_packages("imgui")
 
     add_files("src/main.cpp", "src/Overlay.cpp", "src/View.cpp", "src/Game.cpp", "src/Pictures.cpp", "src/Video.cpp", "src/Media.cpp", "src/Audio.cpp", "src/Sounds.cpp", "src/Settings.cpp", "src/Lang.cpp", "src/LangFile.cpp")

@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -12,9 +12,9 @@
 // The card sets on disk, what a pack holds, and what the player has collected. No game code in here, so all of it can
 // be tested without the game (tests/cards_test.cpp).
 //
-//   Data\WaifuCards\<Set>\<Rarity>\<Card>.jpg (or .png, .webp...)     the card
+//   Data\CardCollector\<Set>\<Rarity>\<Card>.jpg (or .png, .webp...)     the card
 //                                  <Card>.mp4                         its moving version, if it has one (same name)
-//   Data\WaifuCards\<Set>\Set.ini                                     optional: name, odds, price, colour...
+//   Data\CardCollector\<Set>\Set.ini                                     optional: name, odds, price, colour...
 //
 // Every folder is a set, every picture a card. Nothing is counted or listed anywhere else: put a file in and it's there.
 
@@ -46,6 +46,14 @@ namespace wc
 	inline constexpr int kRarities = static_cast<int>(Rarity::kCount);
 	using Odds = std::array<float, kRarities>;
 
+	// What's in a pack: for each rarity, how often a pack has one (%); then the places left over are filled up by "fill"
+	// (shares: they needn't add up to anything)
+	struct Rates
+	{
+		Odds chance{ 100.0f, 100.0f, 100.0f, 50.0f, 15.0f, 5.0f, 2.5f };
+		Odds fill{ 60.0f, 27.0f, 13.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+	};
+
 	const char* Code(Rarity a_r);  // "SSR"
 	// "SSR", "Super Secret Rare", "6 - SSR"... in any capitals; false if it's none of them
 	bool ParseRarity(std::string_view a_text, Rarity& a_out);
@@ -65,8 +73,7 @@ namespace wc
 		std::string       name;    // what's shown (Set.ini's Name, or the folder's)
 		std::string       about;   // one line under it
 		fs::path          packFront, packBack, cardBack;  // the set's own pictures, if it has them
-		int               cover = -1;                     // the card on the pack's front (with no "Pack" picture)
-		Odds              odds{};                         // this set's; all 0 = the settings'
+		Odds              odds{ -1, -1, -1, -1, -1, -1, -1 };  // this set's own chances; -1 = the settings'
 		int               perPack = 10;
 		int               price = 0;  // 0 = the settings'
 		std::uint32_t     color = 0;  // 0xRRGGBB, 0 = picked from its name
@@ -103,12 +110,9 @@ namespace wc
 		bool                      Read(std::string_view a_bytes);
 	};
 
-	// A pack from this set: indexes into its cards, rarest last. a_random gives 0 <= x < 1. The last card is at least
-	// a_floor when the set has any such. A card comes twice in a pack only when there aren't enough different ones.
-	std::vector<int> Roll(const CardSet& a_set, const Odds& a_odds, Rarity a_floor, const std::function<double()>& a_random);
-
-	// The chance of each rarity in a slot, once the ones this set has no cards of are left out (adds up to 1)
-	Odds Chances(const CardSet& a_set, const Odds& a_odds);
+	// A pack from this set: indexes into its cards, rarest last. a_random gives 0 <= x < 1. A rarity the set has no cards
+	// of is left out. A card comes twice in a pack only when there aren't enough different ones.
+	std::vector<int> Roll(const CardSet& a_set, const Rates& a_rates, const std::function<double()>& a_random);
 
 	// Which of the plugin's pack items belongs to which set. Kept in a file so that a set keeps its item when others are
 	// added or taken out: the items in people's saves mustn't change into something else.

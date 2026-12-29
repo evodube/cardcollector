@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -9,7 +9,7 @@
 
 #pragma once
 
-// The pack's and cards' sounds: Data\F4SE\Plugins\WaifuCards\Sounds\*.wav (16 bit), through the videos' audio engine
+// The pack's and cards' sounds: Data\F4SE\Plugins\CardCollector\Sounds\*.wav (16 bit), through the videos' audio engine
 
 #include "View.h"
 

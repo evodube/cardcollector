@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -27,7 +27,6 @@ namespace wc::game
 		std::vector<int>           pull;
 		std::vector<char>          fresh;
 		std::vector<std::uint32_t> count;
-		Odds                       chances{};
 	};
 
 	bool InstallSave();   // plugin load: the F4SE co-save
@@ -49,5 +48,5 @@ namespace wc::game
 	void                           Notify(std::string a_text);
 
 	bool RegisterPapyrus(RE::BSScript::IVirtualMachine* a_vm);
-	void OnCollectionAsked(void (*a_fn)());  // what WaifuCards.OpenCollection() does
+	void OnCollectionAsked(void (*a_fn)());  // what CardCollector.OpenCollection() does
 }

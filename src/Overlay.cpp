@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -195,7 +195,7 @@ namespace Overlay
 				return;
 			}
 			auto& layer = *g_inputLayer;
-			if (!layer && !mgr->AllocateNewLayer(layer, "WaifuCards")) {
+			if (!layer && !mgr->AllocateNewLayer(layer, "CardCollector")) {
 				return;
 			}
 			if (layer) {
@@ -546,7 +546,7 @@ namespace Overlay
 			}
 			io.Fonts->Clear();
 			std::error_code   ec;
-			const std::string dir = ToUtf8(fs::absolute(fs::path(L"Data\\F4SE\\Plugins\\WaifuCards\\Fonts"), ec).wstring()) + "\\";
+			const std::string dir = ToUtf8(fs::absolute(fs::path(L"Data\\F4SE\\Plugins\\CardCollector\\Fonts"), ec).wstring()) + "\\";
 			const std::string semi = dir + "BarlowCondensed-SemiBold.ttf", med = dir + "BarlowCondensed-Medium.ttf";
 			const bool        have = fs::exists(fs::path(FromUtf8(semi)), ec) && fs::exists(fs::path(FromUtf8(med)), ec);
 			const float u = WantedFontUnit();
@@ -608,7 +608,7 @@ namespace Overlay
 				spdlog::info("UI: {} letters beyond Latin taken from Windows' fonts", g_seenChars.size());
 			}
 			io.FontDefault = g_fonts.bold;
-			spdlog::info("UI: fonts made for {:.2f}x ({})", u, have ? "Barlow Condensed" : "MISSING (Data\\F4SE\\Plugins\\WaifuCards\\Fonts) - using ImGui's own");
+			spdlog::info("UI: fonts made for {:.2f}x ({})", u, have ? "Barlow Condensed" : "MISSING (Data\\F4SE\\Plugins\\CardCollector\\Fonts) - using ImGui's own");
 		}
 
 		bool InitImGui()
@@ -625,15 +625,40 @@ namespace Overlay
 		}
 
 		// ================================================================ the screens
+		ComPtr<ID3D11BlendState> g_addBlend;  // new = there + what's drawn x its alpha
+
+		void SetAddBlend(const ImDrawList*, const ImDrawCmd*)
+		{
+			if (!g_addBlend) {
+				D3D11_BLEND_DESC d{};
+				auto&            t = d.RenderTarget[0];
+				t.BlendEnable = TRUE;
+				t.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+				t.DestBlend = D3D11_BLEND_ONE;
+				t.BlendOp = D3D11_BLEND_OP_ADD;
+				t.SrcBlendAlpha = D3D11_BLEND_ZERO;
+				t.DestBlendAlpha = D3D11_BLEND_ONE;
+				t.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+				t.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+				g_dev->CreateBlendState(&d, &g_addBlend);
+			}
+			if (g_addBlend) {
+				const float none[4]{};
+				g_ctx->OMSetBlendState(g_addBlend.Get(), none, 0xFFFFFFFF);
+			}
+		}
+
 		class GameHost final : public Host
 		{
 		public:
+			void AddLight(ImDrawList* a_dl, bool a_on) override { a_dl->AddCallback(a_on ? &SetAddBlend : ImDrawCallback_ResetRenderState, nullptr); }
 			Pic  Picture(const Card& a_card, int a_height) override { return pictures::Get(a_card.image.empty() ? a_card.video : a_card.image, a_height); }
+			Pic  Etched(const Card& a_card, int a_height) override { return pictures::Get(a_card.image.empty() ? a_card.video : a_card.image, a_height, true); }
 			Pic  File(const fs::path& a_file, int a_height) override { return pictures::Get(a_file, a_height); }
 			Pic  Art(wc::Art a_art) override
 			{
-				static const fs::path dir = L"Data\\F4SE\\Plugins\\WaifuCards\\Art";
-				static const fs::path files[] = { dir / L"CardBack.png", dir / L"Foil.png", dir / L"FoilBack.png" };
+				static const fs::path dir = L"Data\\F4SE\\Plugins\\CardCollector\\Art";
+				static const fs::path files[] = { dir / L"CardBack.png", dir / L"Foil.png", dir / L"FoilBack.png", dir / L"Emblem.png", dir / L"Holo.png" };
 				return pictures::Get(files[static_cast<int>(a_art)], 1024);
 			}
 			Pic  Video(const Card& a_card, bool a_sound) override { return video::Get(g_dev, g_ctx, a_card.video, static_cast<int>(g_displayH * 0.74f), a_sound ? Cfg().videoVolume : 0.0f); }
@@ -886,7 +911,7 @@ namespace Overlay
 			// a pack that's been opened: at once, unless another is still being turned over
 			if (g_view.Now() != View::Screen::Opening || g_view.Step() == 6) {
 				if (auto o = game::TakeOpened()) {
-					g_view.Open(o->set, std::move(o->pull), std::move(o->fresh), std::move(o->count), o->chances);
+					g_view.Open(o->set, std::move(o->pull), std::move(o->fresh), std::move(o->count));
 				}
 			}
 		}

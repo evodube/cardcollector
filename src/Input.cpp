@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
 //
 // Additional permissions: the Modding Exception and the GPL-3.0 Linking
 // Exception from CommonLibF4 apply (see EXCEPTIONS.txt).
-// Source code: https://github.com/evodube/WaifuCards
+// Source code: https://github.com/evodube/CardCollector
 
 // Two layers, neither needs game addresses (works on every Fallout 4 version):
 //  1. Windows low-level keyboard and mouse hooks (WH_KEYBOARD_LL / WH_MOUSE_LL) on a thread of our own: they see every

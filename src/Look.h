@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -19,6 +19,7 @@ namespace wc
 		float textPct = 100.0f;    // the collection's text and buttons
 		float windowPct = 90.0f;   // how much of the screen's height the collection takes
 		float dimPct = 78.0f;      // how dark the game gets behind
+		float foilPct = 60.0f;     // how much SSR, UR and LR cards shine (0 = not at all)
 		int   accent = 0;          // as Manga Reader: green, amber, cyan, pink
 		bool  autoOpen = false;    // tear the pack without waiting for a click
 		bool  autoReveal = false;  // ...and turn the cards by themselves

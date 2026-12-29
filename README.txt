@@ -1,10 +1,10 @@
-Waifu Cards for Fallout 4
+Card Collector for Fallout 4
 =========================
 
 Collectible card packs. Buy them, find them, open them: ten cards each, in seven rarities, some of them moving.
 
 Works on Old-gen (1.10.163), Next-gen and Anniversary Edition. Needs F4SE and Address Library for F4SE Plugins.
-Optional: F4SE Menu Framework, for a settings page in game. WaifuCards.esp takes no plugin slot (it's flagged light).
+Optional: F4SE Menu Framework, for a settings page in game. CardCollector.esp takes no plugin slot (it's flagged light).
 
 Packs
 -----
@@ -28,12 +28,15 @@ Collection
     Click a card     to see it large, and moving if it does. Arrows or the wheel for the next one
     Q / E            the set before / after; click a rarity to see only those
 
+Every pack has a C, an R and an S. One in two has an SR, 15% an SSR, 5% a UR and 2.5% an LR.
+SSR, UR and LR cards are foil.
+
 Your collection is part of your save: each character has their own.
 
-Your own cards: see "How to add cards.txt" in Data\WaifuCards. A picture in a folder is all it takes.
+Your own cards: see "How to add cards.txt" in Data\CardCollector. A picture in a folder is all it takes.
 
 Rarity rates, price, how many packs there are and the rest:
-          F4SE Menu Framework > Waifu Cards, or Data\F4SE\Plugins\WaifuCards.ini
-Log:      Documents\My Games\Fallout4\F4SE\WaifuCards.log
+          F4SE Menu Framework > Card Collector, or Data\F4SE\Plugins\CardCollector.ini
+Log:      Documents\My Games\Fallout4\F4SE\CardCollector.log
 
-Source code: https://github.com/evodube/WaifuCards (GPL-3.0, see LICENSE.txt)
+Source code: https://github.com/evodube/CardCollector (GPL-3.0, see LICENSE.txt)

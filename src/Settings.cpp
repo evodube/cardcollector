@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -47,7 +47,8 @@ namespace Settings
 			return std::isfinite(v) ? std::clamp(v, a_min, a_max) : a_def;
 		}
 
-		constexpr const char* kOddsKey[wc::kRarities] = { "fC", "fR", "fS", "fSR", "fSSR", "fUR", "fLR" };
+		constexpr const char* kChanceKey[wc::kRarities] = { "fC", "fR", "fS", "fSR", "fSSR", "fUR", "fLR" };
+		constexpr const char* kFillKey[3] = { "fFillC", "fFillR", "fFillS" };
 
 		void Save(const Data& a_d)
 		{
@@ -57,9 +58,11 @@ namespace Settings
 			const auto n = [](int a_v) { return std::to_string(a_v); };
 			const auto f = [](float a_v) { return std::format("{:.2f}", a_v); };
 			for (int i = 0; i < wc::kRarities; ++i) {
-				w("Rates", kOddsKey[i], f(a_d.odds[i]));
+				w("Rates", kChanceKey[i], f(a_d.rates.chance[i]));
 			}
-			w("Rates", "iGuaranteed", n(a_d.best));
+			for (int i = 0; i < 3; ++i) {
+				w("Rates", kFillKey[i], f(a_d.rates.fill[i]));
+			}
 			w("Packs", "iPrice", n(a_d.price));
 			w("Packs", "bFixedPrice", b(a_d.fixedPrice));
 			w("Packs", "iShopStock", n(a_d.shopStock));
@@ -68,6 +71,7 @@ namespace Settings
 			w("Packs", "iLyingAroundChance", n(a_d.lying));
 			w("Opening", "bAutoOpen", b(a_d.look.autoOpen));
 			w("Opening", "bAutoReveal", b(a_d.look.autoReveal));
+			w("Opening", "iFoil", n(static_cast<int>(a_d.look.foilPct)));
 			w("Opening", "iBackgroundDim", n(static_cast<int>(a_d.look.dimPct)));
 			w("Opening", "bVideoSound", b(a_d.look.videoSound));
 			w("Opening", "iVideoVolume", n(static_cast<int>(std::lround(a_d.videoVolume * 100))));
@@ -140,38 +144,23 @@ namespace Settings
 
 			SeparatorText(T("menu.rates"));
 			TextWrapped("%s", T("menu.rates.intro"));
-			float sum = 0;
-			for (int i = 0; i < wc::kRarities; ++i) {
-				const auto  r = static_cast<wc::Rarity>(i);
-				static constexpr const char* names[wc::kRarities] = { "rarity.c", "rarity.r", "rarity.s", "rarity.sr", "rarity.ssr", "rarity.ur", "rarity.lr" };
+			static constexpr const char* names[wc::kRarities] = { "rarity.c", "rarity.r", "rarity.s", "rarity.sr", "rarity.ssr", "rarity.ur", "rarity.lr" };
+			const auto rate = [&](int i, float* a_v, const char* a_id, const char* a_tip) {
 				SetNextItemWidth(Room() * 0.45f);
-				SliderFloat(std::format("{} ({})##rate{}", wc::Code(r), T(names[i]), i).c_str(), &d.odds[i], 0.0f, 100.0f, "%.2f%%");
-				Tip(T("menu.rates.tip"));
-				d.odds[i] = std::isfinite(d.odds[i]) ? std::clamp(d.odds[i], 0.0f, 100.0f) : 0.0f;
+				SliderFloat(std::format("{} ({})##{}{}", wc::Code(static_cast<wc::Rarity>(i)), T(names[i]), a_id, i).c_str(), a_v, 0.0f, 100.0f, "%.2f%%");
+				Tip(T(a_tip));
+				*a_v = std::isfinite(*a_v) ? std::clamp(*a_v, 0.0f, 100.0f) : 0.0f;
 				changed |= IsItemDeactivatedAfterEdit();
-				sum += d.odds[i];
+			};
+			for (int i = 0; i < wc::kRarities; ++i) {
+				rate(i, &d.rates.chance[i], "chance", "menu.rates.tip");
 			}
-			TextUnformatted(wc::F("menu.rates.total", { { "total", std::format("{:.2f}", sum) } }).c_str());
-			if (std::fabs(sum - 100.0f) > 0.005f && sum > 0.0f) {
-				SameLine();
-				if (Button(Label("menu.rates.even").c_str())) {
-					for (auto& v : d.odds) {
-						v = v * 100.0f / sum;
-					}
-					changed = true;
-				}
-				Tip(T("menu.rates.even.tip"));
-			}
-			{
-				const char* items[] = { T("menu.best.none"), T("rarity.r"), T("rarity.s"), T("rarity.sr"), T("rarity.ssr"), T("rarity.ur"), T("rarity.lr") };
-				SetNextItemWidth(Room() * 0.45f);
-				changed |= Combo(Label("menu.best").c_str(), &d.best, items, wc::kRarities);
-				Tip(T("menu.best.tip"));
-				d.best = std::clamp(d.best, 0, wc::kRarities - 1);
+			TextWrapped("%s", T("menu.fill.intro"));
+			for (int i = 0; i < 3; ++i) {
+				rate(i, &d.rates.fill[i], "fill", "menu.fill.tip");
 			}
 			if (Button(Label("menu.rates.reset").c_str())) {
-				d.odds = Data{}.odds;
-				d.best = Data{}.best;
+				d.rates = {};
 				changed = true;
 			}
 
@@ -186,6 +175,7 @@ namespace Settings
 			SeparatorText(T("menu.opening"));
 			changed |= Box("menu.autoopen", &d.look.autoOpen);
 			changed |= Box("menu.autoreveal", &d.look.autoReveal);
+			changed |= Percent("menu.foil", &d.look.foilPct, 0, 100, 1.0f, "menu.foil.tip");
 			changed |= Percent("menu.dim", &d.look.dimPct, 0, 100);
 			changed |= Box("menu.videosound", &d.look.videoSound);
 			changed |= Percent("menu.videovolume", &d.videoVolume, 0, 100, 100.0f);
@@ -291,12 +281,14 @@ namespace Settings
 	void Load()
 	{
 		std::error_code ec;
-		g_ini = ToUtf8(std::filesystem::absolute(std::filesystem::path(L"Data\\F4SE\\Plugins\\WaifuCards.ini"), ec).wstring());
+		g_ini = ToUtf8(std::filesystem::absolute(std::filesystem::path(L"Data\\F4SE\\Plugins\\CardCollector.ini"), ec).wstring());
 		auto& d = g_data;
 		for (int i = 0; i < wc::kRarities; ++i) {
-			d.odds[i] = ReadFloat("Rates", kOddsKey[i], d.odds[i], 0.0f, 100.0f);
+			d.rates.chance[i] = ReadFloat("Rates", kChanceKey[i], d.rates.chance[i], 0.0f, 100.0f);
 		}
-		d.best = ReadInt("Rates", "iGuaranteed", d.best, 0, wc::kRarities - 1);
+		for (int i = 0; i < 3; ++i) {
+			d.rates.fill[i] = ReadFloat("Rates", kFillKey[i], d.rates.fill[i], 0.0f, 100.0f);
+		}
 		d.price = ReadInt("Packs", "iPrice", d.price, 1, 100000);
 		d.fixedPrice = ReadBool("Packs", "bFixedPrice", d.fixedPrice);
 		d.shopStock = ReadInt("Packs", "iShopStock", d.shopStock, 0, 20);
@@ -306,6 +298,7 @@ namespace Settings
 		d.look.autoOpen = ReadBool("Opening", "bAutoOpen", d.look.autoOpen);
 		d.look.autoReveal = ReadBool("Opening", "bAutoReveal", d.look.autoReveal);
 		d.look.dimPct = static_cast<float>(ReadInt("Opening", "iBackgroundDim", static_cast<int>(d.look.dimPct), 0, 100));
+		d.look.foilPct = static_cast<float>(ReadInt("Opening", "iFoil", static_cast<int>(d.look.foilPct), 0, 100));
 		d.look.videoSound = ReadBool("Opening", "bVideoSound", d.look.videoSound);
 		d.videoVolume = ReadInt("Opening", "iVideoVolume", 70, 0, 100) / 100.0f;
 		d.soundVolume = ReadInt("Opening", "iSoundVolume", 70, 0, 100) / 100.0f;
@@ -333,8 +326,6 @@ namespace Settings
 
 	int Version() { return g_version.load(); }
 
-	wc::Odds OddsNow() { return g_data.odds; }
-
 	void Changed()
 	{
 		++g_version;
@@ -354,8 +345,8 @@ namespace Settings
 			spdlog::info("F4SE Menu Framework not found: settings are in {} only", g_ini);
 			return;
 		}
-		F4SEMenuFramework::SetSection("Waifu Cards");
+		F4SEMenuFramework::SetSection("Card Collector");
 		F4SEMenuFramework::AddSectionItem(T("menu.page"), RenderPage);
-		spdlog::info("F4SE Menu Framework: Waifu Cards page added");
+		spdlog::info("F4SE Menu Framework: Card Collector page added");
 	}
 }

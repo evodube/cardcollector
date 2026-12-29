@@ -40,15 +40,16 @@ int main()
 	Touch(root / "Swimsuits/Card Back.png");
 	Touch(root / "Swimsuits/Pack.png");
 	Touch(root / "Swimsuits/Extras/x.png");
-	Touch(root / "Swimsuits/Set.ini", "\xEF\xBB\xBF[Set]\r\nName = Summer Set\r\nCover=mingyin\r\nColor=#102030\r\nCards=5\r\nPrice=250\r\nC=1\r\nShops=no\r\n");
+	Touch(root / "Swimsuits/Set.ini", "\xEF\xBB\xBF[Set]\r\nName = Summer Set\r\nColor=#102030\r\nCards=5\r\nPrice=250\r\nSSR=30\r\nShops=no\r\n");
 	Touch(root / "Empty/readme.txt");
 	Touch(root / fs::path(u8"日本/R/桜.png"));
 	auto lib = Library::Scan(root);
 	CHECK(lib.sets.size() == 2);
 	const auto* s = lib.Find("SWIMSUITS");
 	CHECK(s && s->name == "Summer Set" && s->cards.size() == 4 && s->perPack == 5 && s->price == 250 && s->color == 0x102030);
+	CHECK(s && s->odds[4] == 30 && s->odds[0] < 0);
 	CHECK(s && !s->shops && s->world && !s->packFront.empty() && !s->cardBack.empty() && s->packBack.empty());
-	CHECK(s && s->cards[0].name == "Mingyin" && !s->cards[0].image.empty() && !s->cards[0].video.empty() && s->cover == 0);
+	CHECK(s && s->cards[0].name == "Mingyin" && !s->cards[0].image.empty() && !s->cards[0].video.empty());
 	CHECK(s && s->cards[1].rarity == Rarity::SSR && s->cards[1].image.empty());
 	CHECK(s && s->cards[2].name == "Loose One" && s->cards[2].rarity == Rarity::UR);
 	CHECK(s && s->cards[3].name == "Another" && s->cards[3].rarity == Rarity::LR);
@@ -58,16 +59,14 @@ int main()
 	// ---- packs
 	std::mt19937_64 g(7);
 	const auto      rnd = [&] { return std::uniform_real_distribution<double>(0.0, 1.0)(g); };
-	const Odds      odds{ 50, 26, 13, 6.5f, 3, 1.2f, 0.3f };
-	{  // one card in the whole set: ten of it
-		CardSet one;
-		one.cards.push_back({ "a/c/x", "x", Rarity::C, {}, {} });
-		const auto p = Roll(one, odds, Rarity::S, rnd);
-		CHECK(p.size() == 10);
-		CardSet lr;  // ...even of a rarity the odds don't give
-		lr.cards.push_back({ "a/lr/x", "x", Rarity::LR, {}, {} });
-		CHECK(Roll(lr, Odds{ 1 }, Rarity::S, rnd).size() == 10);
-		CHECK(Roll(CardSet{}, odds, Rarity::S, rnd).empty());
+	const Rates     rates;
+	{  // one card in the whole set: ten of it, whatever its rarity
+		for (const auto r1 : { Rarity::C, Rarity::S, Rarity::LR }) {
+			CardSet one;
+			one.cards.push_back({ "a/c/x", "x", r1, {}, {} });
+			CHECK(Roll(one, rates, rnd).size() == 10);
+		}
+		CHECK(Roll(CardSet{}, rates, rnd).empty());
 	}
 	{
 		CardSet big;
@@ -76,24 +75,39 @@ int main()
 				big.cards.push_back({ std::to_string(k) + "/" + std::to_string(i), "", static_cast<Rarity>(k), {}, {} });
 			}
 		}
-		std::array<double, kRarities> seen{};
-		const int                     packs = 40000;
-		for (int n = 0; n < packs; ++n) {
-			const auto    p = Roll(big, odds, Rarity::S, rnd);
-			std::set<int> u(p.begin(), p.end());
-			if (p.size() != 10 || u.size() != 10 || big.cards[p.back()].rarity < Rarity::S) {
-				CHECK(!"ten different cards, the last S or better");
-				break;
+		const auto measure = [&](const CardSet& a_set, bool a_print) {
+			std::array<double, kRarities> with{}, cards{};
+			const int                     packs = 60000;
+			for (int n = 0; n < packs; ++n) {
+				const auto    p = Roll(a_set, rates, rnd);
+				std::set<int> u(p.begin(), p.end());
+				if (static_cast<int>(p.size()) != a_set.perPack || u.size() != p.size()) {
+					CHECK(!"as many cards as it says, all different");
+					break;
+				}
+				std::array<int, kRarities> in{};
+				for (std::size_t i = 0; i < p.size(); ++i) {
+					++in[static_cast<int>(a_set.cards[p[i]].rarity)];
+					if (i && a_set.cards[p[i]].rarity < a_set.cards[p[i - 1]].rarity) { CHECK(!"rarest last"); }
+				}
+				for (int k = 0; k < kRarities; ++k) {
+					with[k] += in[k] > 0;
+					cards[k] += in[k];
+					if (k >= 3 && in[k] > 1) { CHECK(!"never two of SR and up"); }
+				}
 			}
-			for (std::size_t i = 1; i < p.size(); ++i) {
-				if (big.cards[p[i]].rarity < big.cards[p[i - 1]].rarity) { CHECK(!"rarest last"); }
+			for (int k = 0; k < kRarities; ++k) {
+				with[k] *= 100.0 / packs;
+				if (a_print) { std::printf("  %-3s in %6.2f%% of packs, %.2f a pack\n", Code(static_cast<Rarity>(k)), with[k], cards[k] / packs); }
 			}
-			for (const int c : p) { ++seen[static_cast<int>(big.cards[c].rarity)]; }
-		}
-		std::printf("a rarity's share of the cards, and packs with at least about one:\n");
-		for (int k = 0; k < kRarities; ++k) { std::printf("  %-3s %6.2f%%   %.2f a pack\n", Code(static_cast<Rarity>(k)), seen[k] / packs * 10, seen[k] / packs); }
-		CHECK(std::abs(seen[0] / packs - 9 * 0.50) < 0.05);
-		CHECK(std::abs(seen[6] / packs - (9 * 0.003 + 0.3 / 24.0)) < 0.006);
+			return with;
+		};
+		const auto w = measure(big, true);
+		for (int k = 0; k < kRarities; ++k) { CHECK(std::abs(w[k] - rates.chance[k]) < 0.7); }
+		big.odds[6] = 40;  // a set's own, for one rarity: the others stay
+		big.perPack = 5;
+		const auto v = measure(big, false);
+		CHECK(std::abs(v[6] - 40) < 0.8 && std::abs(v[5] - 5) < 0.5);
 	}
 
 	// ---- the save

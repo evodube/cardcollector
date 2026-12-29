@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -9,6 +9,7 @@
 
 // Draws the mod's screens without the game: the real View.cpp and a small software renderer. tools/preview/make.py runs it.
 //   preview <work folder> <script> <width> <height> <fps>      frames go to stdout as RGB
+#include "../../src/Etch.h"
 #include "../../src/View.h"
 
 #include <imgui_internal.h>
@@ -38,7 +39,7 @@ static Image* Load(const std::string& a_file)
 	return it->second.w ? &it->second : nullptr;
 }
 
-static void Tri(std::vector<float>& a_fb, int W, int H, const ImDrawVert& a, const ImDrawVert& b, const ImDrawVert& c, const Image& t, const ImVec4& clip)
+static void Tri(std::vector<float>& a_fb, int W, int H, const ImDrawVert& a, const ImDrawVert& b, const ImDrawVert& c, const Image& t, const ImVec4& clip, bool add)
 {
 	const float area = (b.pos.x - a.pos.x) * (c.pos.y - a.pos.y) - (b.pos.y - a.pos.y) * (c.pos.x - a.pos.x);
 	if (std::fabs(area) < 1e-6f) return;
@@ -62,20 +63,29 @@ static void Tri(std::vector<float>& a_fb, int W, int H, const ImDrawVert& a, con
 			o[k] = ((at(iu, iv) * (1 - fu) + at(ju, iv) * fu) * (1 - fv) + (at(iu, jv) * (1 - fu) + at(ju, jv) * fu) * fv) / 255.f * (wa * ca[k] + wb * cb[k] + wc_ * cc[k]);
 		}
 		float* d = &a_fb[(size_t(y) * W + x) * 3];
-		for (int k = 0; k < 3; ++k) d[k] = d[k] * (1 - o[3]) + o[k] * o[3];
+		for (int k = 0; k < 3; ++k) d[k] = std::min(1.f, d[k] * (add ? 1 : 1 - o[3]) + o[k] * o[3]);
 	}
 }
 
+static void Lit(const ImDrawList*, const ImDrawCmd*) {}
+
 struct Demo final : Host
 {
+	void AddLight(ImDrawList* a_dl, bool a_on) override { a_dl->AddCallback(a_on ? &Lit : ImDrawCallback_ResetRenderState, nullptr); }
 	std::string dir; double now = 0; const Library* lib = nullptr; Collection* col = nullptr; View* view = nullptr; Look* look = nullptr; Image font;
 	std::map<std::string, std::string> lines; std::map<std::string, int> packs; std::vector<std::string> sounds; std::map<std::string, double> started; std::vector<int> script; int opened = 0;
 	bool open = false; std::string openSet;
 	static std::string Key(const fs::path& p) { std::string s; for (char c : Utf8(p.lexically_normal())) s += isalnum(static_cast<unsigned char>(c)) ? c : '_'; return s; }
 	Pic Of(Image* i) { return i ? Pic{ static_cast<ImTextureID>(i), i->w, i->h } : Pic{}; }
 	Pic Picture(const Card& c, int) override { return Of(Load(dir + "/img/" + Key(c.image.empty() ? c.video : c.image))); }
+	Pic Etched(const Card& c, int) override
+	{
+		auto& e = g_img["etched " + c.id];
+		if (!e.w) if (const auto* i = Load(dir + "/img/" + Key(c.image.empty() ? c.video : c.image))) { Etch(i->px.data(), i->w, i->h, e.px); e.w = i->w * 2; e.h = i->h; }
+		return Of(&e);
+	}
 	Pic File(const fs::path& p, int) override { return Of(Load(dir + "/img/" + Key(p))); }
-	Pic Art(wc::Art a) override { return Of(Load(dir + "/img/" + (a == wc::Art::CardBack ? "CardBack" : a == wc::Art::Foil ? "Foil" : "FoilBack"))); }
+	Pic Art(wc::Art a) override { return Of(Load(dir + "/img/" + (a == wc::Art::CardBack ? "CardBack" : a == wc::Art::Foil ? "Foil" : a == wc::Art::Emblem ? "Emblem" : a == wc::Art::Holo ? "Holo" : "FoilBack"))); }
 	Pic Video(const Card& c, bool) override { if (!started.contains(c.id)) started[c.id] = now; char b[32]; std::snprintf(b, sizeof b, "/%03d", int((now - started[c.id]) * 12) % 72 + 1); return Of(Load(dir + "/vid/" + Key(c.video) + b)); }
 	void Play(Sfx s, float v, float p) override { char b[64]; std::snprintf(b, sizeof b, "%.3f %d %.2f %.2f", now, int(s), v, p); sounds.push_back(b); }
 	int Packs(const CardSet& s) override { return packs[s.folder]; }
@@ -85,15 +95,15 @@ struct Demo final : Host
 	std::string T(std::string_view k) override { auto i = lines.find(std::string(k)); return i == lines.end() ? "??" + std::string(k) : i->second; }
 	std::string F(std::string_view k, std::initializer_list<std::pair<std::string_view, std::string>> a) override { auto t = T(k); for (auto& [n, v] : a) { auto p = t.find("{" + std::string(n) + "}"); if (p != std::string::npos) t.replace(p, n.size() + 2, v); } return t; }
 	void NoteText(std::string_view) override {}
-	void DoOpen(const Odds& odds, std::mt19937& g)
+	void DoOpen(const Rates& odds, std::mt19937& g)
 	{
 		const auto* s = lib->Find(openSet); if (!s) return;
 		--packs[openSet];
-		auto pull = Roll(*s, odds, Rarity::S, [&] { return std::uniform_real_distribution<double>(0, 1)(g); });
+		auto pull = Roll(*s, odds, [&] { return std::uniform_real_distribution<double>(0, 1)(g); });
 		if (!script.empty()) { pull = script; std::ranges::stable_sort(pull, [&](int a, int b) { return s->cards[a].rarity < s->cards[b].rarity; }); script.clear(); }
 		std::vector<char> n; std::vector<std::uint32_t> c;
 		for (int i : pull) { n.push_back(col->Add(s->cards[i].id)); c.push_back(col->Has(s->cards[i].id)); }
-		++col->opened; view->Open(*s, pull, n, c, Chances(*s, odds));
+		++col->opened; view->Open(*s, pull, n, c);
 	}
 };
 
@@ -112,10 +122,10 @@ int main(int argc, char** argv)
 	Fonts fonts; fonts.big = io.Fonts->AddFontFromFileTTF((f + "SemiBold.ttf").c_str(), 60 * u, nullptr, ranges); fonts.bold = io.Fonts->AddFontFromFileTTF((f + "SemiBold.ttf").c_str(), 26 * u, nullptr, ranges); fonts.medium = io.Fonts->AddFontFromFileTTF((f + "Medium.ttf").c_str(), 26 * u, nullptr, ranges);
 	Image atlas; unsigned char* px; io.Fonts->GetTexDataAsRGBA32(&px, &atlas.w, &atlas.h); atlas.px.assign(px, px + size_t(atlas.w) * atlas.h * 4); io.Fonts->SetTexID(&atlas);
 
-	const auto lib = Library::Scan(dir + "/WaifuCards"); Collection col; View view; Look look; Demo host;
+	const auto lib = Library::Scan(dir + "/CardCollector"); Collection col; View view; Look look; Demo host;
 	for (auto& p : lib.problems) std::cerr << "skipped: " << p << "\n";
 	host.dir = dir; host.lib = &lib; host.col = &col; host.view = &view; host.look = &look; host.lines = lines;
-	const Odds odds{ 50, 26, 13, 6.5f, 3, 1.2f, .3f }; std::mt19937 g(3); In in; in.mouse = ImVec2(W * .5f, H * .5f); ImVec2 to = in.mouse;
+	const Rates odds; std::mt19937 g(3); In in; in.mouse = ImVec2(W * .5f, H * .5f); ImVec2 to = in.mouse;
 	Image* bg = Load(dir + "/img/bg");
 	std::ifstream sf(argv[2]); std::string line; std::vector<float> fb(size_t(W) * H * 3); std::vector<unsigned char> out(fb.size()); int frames = 0; std::map<int, double> steps;
 	auto run = [&](double secs, bool write) {
@@ -126,9 +136,10 @@ int main(int argc, char** argv)
 			in.pressed = false; in.wheel = 0; in.acts.clear(); in.rightPressed = false;
 			if (!write) continue;
 			for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) for (int k = 0; k < 3; ++k) fb[(size_t(y) * W + x) * 3 + k] = bg ? bg->px[(size_t(y * bg->h / H) * bg->w + x * bg->w / W) * 4 + k] / 255.f : .25f;
-			for (auto* l : ImGui::GetDrawData()->CmdLists) for (auto& c : l->CmdBuffer) for (unsigned i = 0; i + 2 < c.ElemCount + 1; i += 3) {
+			bool add = false;
+			for (auto* l : ImGui::GetDrawData()->CmdLists) for (auto& c : l->CmdBuffer) if (c.UserCallback) add = c.UserCallback == &Lit; else for (unsigned i = 0; i + 2 < c.ElemCount + 1; i += 3) {
 				const auto* ix = l->IdxBuffer.Data + c.IdxOffset + i; const auto* v = l->VtxBuffer.Data + c.VtxOffset;
-				Tri(fb, W, H, v[ix[0]], v[ix[1]], v[ix[2]], *static_cast<Image*>(c.GetTexID()), c.ClipRect);
+				Tri(fb, W, H, v[ix[0]], v[ix[1]], v[ix[2]], *static_cast<Image*>(c.GetTexID()), c.ClipRect, add);
 			}
 			for (size_t i = 0; i < fb.size(); ++i) out[i] = static_cast<unsigned char>(std::clamp(fb[i], 0.f, 1.f) * 255 + .5f);
 			std::fwrite(out.data(), 1, out.size(), stdout);

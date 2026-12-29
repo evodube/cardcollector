@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Draws the mod's own pictures (needs Pillow and numpy):
 
-    python tools/make_art.py        -> dist/Data/F4SE/Plugins/WaifuCards/Art/*.png  and  dist/Data/Textures/WaifuCards/*.dds
+    python tools/make_art.py        -> dist/Data/F4SE/Plugins/CardCollector/Art/*.png  and  dist/Data/Textures/CardCollector/*.dds
 
 CardBack.png   the back of every card, unless a set has its own
 Foil.png       a grey foil wrapper: the plugin tints it with the set's colour
 FoilBack.png   its back, with the seam down the middle
+Emblem.png     what's on the front of a pack: a fan of cards behind a star. See-through, for any color of foil
+Holo.png       the foil on SSR, UR and LR cards: two patterns of facets side by side, white, only their see-throughness differs
 Pack_d/_n/_s.dds  the pack lying in the world (front on the left half, back on the right)
 """
 import math
@@ -15,8 +17,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ART = os.path.join(ROOT, "dist/Data/F4SE/Plugins/WaifuCards/Art")
-TEX = os.path.join(ROOT, "dist/Data/Textures/WaifuCards")
+ART = os.path.join(ROOT, "dist/Data/F4SE/Plugins/CardCollector/Art")
+TEX = os.path.join(ROOT, "dist/Data/Textures/CardCollector")
 FONT = os.path.join(ROOT, "assets/fonts/BarlowCondensed-SemiBold.ttf")
 rng = np.random.default_rng(11)
 
@@ -92,6 +94,98 @@ def card_back(w=768, h=1152, ss=2):
     return im.resize((w, h), Image.LANCZOS)
 
 
+def emblem(w=768, h=768, ss=2):
+    """a sunburst, three cards fanned out, and the card back's star and heart over them"""
+    W, H = w * ss, h * ss
+    cx, cy = W / 2, H / 2
+    gold, deep, pale, ink = (236, 200, 126, 255), (150, 108, 50, 255), (255, 246, 222, 255), (24, 28, 56, 255)
+    im = Image.new("RGBA", (W, H))
+    # the sunburst: long and short rays, fading out
+    rays = Image.new("L", (W, H))
+    d = ImageDraw.Draw(rays)
+    for i in range(32):
+        q, r, k = math.tau * i / 32, (372 if i % 2 == 0 else 318) * ss, 0.046 if i % 2 == 0 else 0.024
+        d.polygon([(cx, cy), (cx + r * math.cos(q - k), cy + r * math.sin(q - k)), (cx + r * math.cos(q + k), cy + r * math.sin(q + k))], fill=255)
+    yy, xx = np.mgrid[0:H, 0:W].astype("f4")
+    dist = np.hypot(xx - cx, yy - cy) / (372 * ss)
+    a = np.asarray(rays, "f4") * np.clip(1.15 - dist, 0, 1) * 0.72
+    im.alpha_composite(Image.fromarray(np.dstack([np.full((H, W), 255), np.full((H, W), 240), np.full((H, W), 205), a]).astype("u1"), "RGBA"))
+
+    def star(dr, x, y, r, col, k=0.26, rot=0.0):
+        pts = []
+        for i in range(8):
+            q = rot + math.pi * i / 4 - math.pi / 2
+            rr = r if i % 2 == 0 else r * k
+            pts.append((x + rr * math.cos(q), y + rr * math.sin(q)))
+        dr.polygon(pts, fill=col)
+
+    # the cards, held at the bottom like a hand of them
+    for turn in (24, -24, 0):
+        card = Image.new("RGBA", (W, H))
+        c = ImageDraw.Draw(card)
+        x0, y0, x1, y1 = cx - 116 * ss, cy - 214 * ss, cx + 116 * ss, cy + 134 * ss
+        c.rounded_rectangle([x0, y0, x1, y1], 16 * ss, fill=ink, outline=gold, width=7 * ss)
+        c.rounded_rectangle([x0 + 17 * ss, y0 + 17 * ss, x1 - 17 * ss, y1 - 17 * ss], 8 * ss, outline=deep, width=3 * ss)
+        for sx in (-1, 1):
+            for sy in (y0 + 42 * ss, y1 - 42 * ss):
+                star(c, cx + sx * 74 * ss, sy, 20 * ss, gold)
+        card = card.rotate(turn, Image.BICUBIC, center=(cx, cy + 250 * ss))
+        shadow = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+        shadow.putalpha(card.getchannel("A").filter(ImageFilter.GaussianBlur(12 * ss)).point(lambda v: int(v * 0.5)))
+        im.alpha_composite(shadow)
+        im.alpha_composite(card)
+    # the star and the heart
+    my = cy - 24 * ss
+    d = ImageDraw.Draw(im)
+    star(d, cx, my, 150 * ss, (74, 146, 176, 255), 0.34, math.pi / 4)
+    star(d, cx, my, 206 * ss, gold)
+    star(d, cx, my, 180 * ss, (38, 58, 112, 255), 0.24)
+    pts = []
+    for i in range(240):
+        t = math.tau * i / 240
+        pts.append((cx + 16 * math.sin(t) ** 3 * 4.3 * ss, my - 4 * ss - (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) * 4.3 * ss))
+    d.polygon(pts, fill=(236, 92, 134, 255))
+    d.line(pts + pts[:2], fill=pale, width=5 * ss, joint="curve")
+    d.ellipse([cx - 44 * ss, my - 42 * ss, cx - 20 * ss, my - 18 * ss], fill=(255, 196, 212, 255))
+    for x, y, r in ((-300, -150, 26), (300, -150, 26), (-330, 60, 16), (330, 60, 16), (-236, -262, 15), (236, -262, 15), (0, -300, 30)):
+        star(d, cx + x * ss, cy + y * ss, r * ss, pale, 0.2)
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def holo(w=512, h=768):
+    def half(seed):
+        r = np.random.default_rng(seed)
+        # little facets (nearest of a jittered grid of points), each with its own brightness, a few of them bright
+        g, ny, nx = 9, h // 9 + 3, w // 9 + 3
+        px = (np.arange(nx)[None, :] + r.random((ny, nx)) - 1) * g
+        py = (np.arange(ny)[:, None] + r.random((ny, nx)) - 1) * g
+        val = r.random((ny, nx)) ** 2.6
+        yy, xx = np.mgrid[0:h, 0:w].astype("f4")
+        best, second, out = np.full((h, w), 1e9), np.full((h, w), 1e9), np.zeros((h, w))
+        cy, cx = (yy // g).astype(int) + 1, (xx // g).astype(int) + 1
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                j, i = np.clip(cy + dy, 0, ny - 1), np.clip(cx + dx, 0, nx - 1)
+                d = np.hypot(px[j, i] - xx, py[j, i] - yy)
+                near = d < best
+                second = np.where(near, best, np.minimum(second, d))
+                out = np.where(near, val[j, i], out)
+                best = np.where(near, d, best)
+        edge = np.clip((second - best) / 1.2, 0, 1)
+        a = 0.10 + 0.78 * out * (0.55 + 0.45 * edge)
+        # fine lines, as brushed metal has, and a scatter of points
+        a += 0.07 * np.sin((xx * 0.8 + yy * 0.6) * 1.5)
+        im = Image.new("L", (w, h))
+        d = ImageDraw.Draw(im)
+        for _ in range(170):
+            x, y, s = r.random() * w, r.random() * h, 1.5 + 4.5 * r.random() ** 3
+            d.polygon([(x, y - s), (x + s * .2, y - s * .2), (x + s, y), (x + s * .2, y + s * .2), (x, y + s), (x - s * .2, y + s * .2), (x - s, y), (x - s * .2, y - s * .2)], fill=255)
+        return np.clip(np.maximum(a, np.asarray(im.filter(ImageFilter.GaussianBlur(0.6)), "f4") / 255), 0, 1)
+
+    a = np.concatenate([half(1), half(2)], 1) * 255
+    return Image.fromarray(np.dstack([np.full_like(a, 255)] * 3 + [a]).astype("u1"), "RGBA")
+
+
 def foil(back, w=576, h=1024):
     """grey foil, brightness 0-255 with 150 or so as its middle; pinked and crimped ends, see-through outside"""
     yy, xx = np.mgrid[0:h, 0:w].astype("f4")
@@ -143,7 +237,7 @@ def text(img, xy, s, size, fill, anchor="mm", spacing=0):
 
 
 def world_texture(back_art):
-    """512 x 512: front left, back right (each 256 x 512 seen as 5 x 9)"""
+    """512 x 512: front left, plain back right (each 256 x 512 seen as 5 x 9)"""
     tint = np.array([205, 78, 132], "f4") / 160
     sheet = Image.new("RGB", (1024, 1024))
     for i, b in enumerate((False, True)):
@@ -151,18 +245,10 @@ def world_texture(back_art):
         rgb = np.clip(f[..., :3] * tint, 0, 255).astype("u1")
         im = Image.fromarray(rgb).convert("RGBA")
         if not b:
-            art = back_art.resize((330, 495), Image.LANCZOS)
-            sh = Image.new("RGBA", im.size)
-            ImageDraw.Draw(sh).rectangle([91, 215, 433, 722], fill=(0, 0, 0, 150))
-            im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(12)))
-            im.paste(art, (91, 215))
-            text(im, (256, 150), "WAIFU CARDS", 86, (255, 244, 224), spacing=3)
-            text(im, (256, 790), "10 CARDS", 62, (255, 244, 224), spacing=5)
-            text(im, (256, 860), "7 RARITIES", 40, (255, 214, 226), spacing=5)
-        else:
-            text(im, (256, 420), "C  R  S  SR", 60, (255, 236, 214))
-            text(im, (256, 490), "SSR  UR  LR", 60, (255, 236, 214))
-            text(im, (256, 700), "COLLECT THEM ALL", 40, (255, 214, 226), spacing=3)
+            art = back_art.resize((480, 480), Image.LANCZOS)
+            im.alpha_composite(art, (16, 262))
+            text(im, (256, 176), "CARD COLLECTOR", 74, (255, 244, 224), spacing=2)
+            text(im, (256, 836), "10 CARDS", 62, (255, 244, 224), spacing=5)
         # wear: the wasteland's been at it
         im = np.asarray(im.convert("RGB"), "f4")
         n = noise(512, 1024, 32, 20 + i) * 0.6 + noise(512, 1024, 8, 30 + i) * 0.4
@@ -221,7 +307,10 @@ def main():
     back.convert("RGB").save(os.path.join(ART, "CardBack.png"), optimize=True)
     foil(False).save(os.path.join(ART, "Foil.png"), optimize=True)
     foil(True).save(os.path.join(ART, "FoilBack.png"), optimize=True)
-    d = world_texture(back)
+    emb = emblem()
+    emb.save(os.path.join(ART, "Emblem.png"), optimize=True)
+    holo().save(os.path.join(ART, "Holo.png"), optimize=True)
+    d = world_texture(emb)
     dds(d, os.path.join(TEX, "Pack_d.dds"), "DXT1")
     # bumps from the foil's own shading; a shiny wrapper (red: how strong, green: how sharp)
     hgt = np.concatenate([np.asarray(foil(b).resize((256, 512), Image.LANCZOS), "f4")[..., 0] for b in (False, True)], 1)

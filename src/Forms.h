@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -9,13 +9,13 @@
 
 #pragma once
 
-// WaifuCards.esp's records (tools/make_esp.py writes them) and the game's own that the mod works with
+// CardCollector.esp's records (tools/make_esp.py writes them) and the game's own that the mod works with
 
 #include <cstdint>
 
 namespace wc::forms
 {
-	inline constexpr auto kFile = "WaifuCards.esp";
+	inline constexpr auto kFile = "CardCollector.esp";
 
 	enum : std::uint32_t
 	{

@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -18,8 +18,8 @@ namespace wc::game
 {
 	namespace
 	{
-		const fs::path kRoot = L"Data\\WaifuCards";
-		const fs::path kSlotsFile = L"Data\\F4SE\\Plugins\\WaifuCards\\PackSlots.txt";
+		const fs::path kRoot = L"Data\\CardCollector";
+		const fs::path kSlotsFile = L"Data\\F4SE\\Plugins\\CardCollector\\PackSlots.txt";
 
 		// ---- shared between threads
 		std::mutex                     g_mtx;
@@ -326,8 +326,7 @@ namespace wc::game
 			const auto& c = Settings::Get();
 			Opened      o;
 			o.set = *set;
-			o.chances = Chances(*set, Settings::OddsNow());
-			o.pull = Roll(*set, Settings::OddsNow(), static_cast<Rarity>(c.best), []() { return std::uniform_real_distribution<double>(0.0, 1.0)(g_rng); });
+			o.pull = Roll(*set, c.rates, []() { return std::uniform_real_distribution<double>(0.0, 1.0)(g_rng); });
 			std::string log;
 			{
 				std::lock_guard lk(g_mtx);
@@ -489,7 +488,7 @@ namespace wc::game
 		}
 
 		// ---------------------------------------------------------------- the save
-		constexpr std::uint32_t kSaveId = 'WFCD', kColRecord = 'COLL', kWorldRecord = 'WRLD';
+		constexpr std::uint32_t kSaveId = 'CDCL', kColRecord = 'COLL', kWorldRecord = 'WRLD';
 
 		void F4SEAPI OnSave(const F4SE::SerializationInterface* a_s)
 		{
@@ -554,8 +553,8 @@ namespace wc::game
 			++g_version;
 		}
 
-		// ---------------------------------------------------------------- Papyrus (papyrus/WaifuCards.psc)
-		constexpr auto kScript = "WaifuCards"sv;
+		// ---------------------------------------------------------------- Papyrus (papyrus/CardCollector.psc)
+		constexpr auto kScript = "CardCollector"sv;
 
 		bool PapOpenPack(std::monostate, RE::TESForm* a_pack)
 		{
@@ -611,7 +610,7 @@ namespace wc::game
 		g_often = Own<RE::TESLevItem>(forms::kOften);
 		g_seldom = Own<RE::TESLevItem>(forms::kSeldom);
 		if (!items || !g_perk || !g_shop) {
-			spdlog::error("WaifuCards.esp isn't loaded: tick it in your mod manager. There are no packs without it");
+			spdlog::error("CardCollector.esp isn't loaded: tick it in your mod manager. There are no packs without it");
 		}
 		g_slots.Load(kSlotsFile);
 		Fenced(kSetup, "ReadCards", []() { ReadCards(); return true; });

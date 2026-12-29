@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -10,6 +10,7 @@
 #include "Pictures.h"
 
 #include "Decode.h"
+#include "Etch.h"
 #include "Media.h"
 
 namespace wc::pictures
@@ -20,7 +21,8 @@ namespace wc::pictures
 		constexpr int         kThreads = 2;
 		constexpr std::size_t kKeepBytes = 256u << 20;  // textures kept a while after they were last drawn
 
-		using Key = std::pair<std::wstring, int>;  // file, height
+		using Key = std::pair<std::wstring, int>;  // file, height. An engraving's: the file with kEtched before it
+		constexpr wchar_t kEtched = L'|';           // (never in a file's name)
 
 		struct Tex
 		{
@@ -97,7 +99,8 @@ namespace wc::pictures
 				d.key = key;
 				std::string error;
 				try {
-					const fs::path file(key.first);
+					const bool     etched = key.first.starts_with(kEtched);
+					const fs::path file(etched ? key.first.substr(1) : key.first);
 					const auto     ext = Lower(Utf8(file.extension()));
 					if (ext == ".mp4" || ext == ".m4v" || ext == ".mov" || ext == ".wmv") {
 						d.ok = VideoStill(file, key.second, d.image, error);
@@ -105,6 +108,12 @@ namespace wc::pictures
 						std::ifstream                   f(file, std::ios::binary);
 						const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 						d.ok = !bytes.empty() && Decode::Pixels(bytes.data(), bytes.size(), 0, key.second, d.image, error);
+					}
+					if (d.ok && etched) {
+						std::vector<std::uint8_t> out;
+						Etch(d.image.rgba.data(), d.image.w, d.image.h, out);
+						d.image.rgba = std::move(out);
+						d.image.w *= 2;
 					}
 				} catch (const std::exception& e) {
 					error = e.what();
@@ -141,12 +150,12 @@ namespace wc::pictures
 		}
 	}
 
-	Pic Get(const fs::path& a_file, int a_height)
+	Pic Get(const fs::path& a_file, int a_height, bool a_etched)
 	{
 		if (a_file.empty()) {
 			return {};
 		}
-		const Key  key{ a_file.wstring(), Level(a_height) };
+		const Key  key{ (a_etched ? std::wstring(1, kEtched) : std::wstring()) + a_file.wstring(), Level(a_height) };
 		const auto it = g_tex.find(key);
 		if (it != g_tex.end()) {
 			it->second.used = g_frame;

@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -17,10 +17,9 @@ namespace Settings
 	struct Data
 	{
 		// packs
-		std::array<float, wc::kRarities> odds{ 50.0f, 26.0f, 13.0f, 6.5f, 3.0f, 1.2f, 0.3f };  // % for each card, C to LR
-		int                              best = 2;  // the last card of a pack is at least this (a Rarity; 0 = no promise)
-		int                              price = 100;
-		bool                             fixedPrice = true;  // shops ask that whatever your Charisma
+		wc::Rates rates;
+		int       price = 100;
+		bool      fixedPrice = true;  // shops ask that whatever your Charisma
 
 		// where they are
 		int   shopStock = 4;      // packs in every general store
@@ -51,7 +50,6 @@ namespace Settings
 	void  Changed();  // save soon (the INI is written on a thread of our own)
 	int   Version();  // goes up with every change
 
-	wc::Odds    OddsNow();
 	void        RegisterMenu();  // the page in F4SE Menu Framework (nothing without it). After the game's data has loaded
 	std::string KeyName(int a_vk);
 }

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Reads WaifuCards.esp back the way the game does: sizes add up, ids fit a light plugin, everything named is there, and the
+"""Reads CardCollector.esp back the way the game does: sizes add up, ids fit a light plugin, everything named is there, and the
 form ids in src/Forms.h are the ones in the file."""
 import os
 import re
 import struct
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-d = open(os.path.join(ROOT, "dist/Data/WaifuCards.esp"), "rb").read()
+d = open(os.path.join(ROOT, "dist/Data/CardCollector.esp"), "rb").read()
 
 
 def subs(b):
@@ -46,9 +46,9 @@ for fid, (sig, s) in forms.items():
         assert os.path.exists(os.path.join(ROOT, "dist/Data/Meshes", *q[b"MODL"][:-1].decode().split("\\")))
     if sig == "PERK":
         v = dict(s)[b"VMAD"]
-        assert v.count(b"WaifuCards_OpenPerk") == 2 and v.endswith(b"Fragment_Entry_00")
-        psc = open(os.path.join(ROOT, "papyrus/WaifuCards_OpenPerk.psc")).read()
-        assert re.search(r"^Scriptname WaifuCards_OpenPerk Extends Perk", psc, re.M | re.I) and "Function Fragment_Entry_00(ObjectReference" in psc
+        assert v.count(b"CardCollector_OpenPerk") == 2 and v.endswith(b"Fragment_Entry_00")
+        psc = open(os.path.join(ROOT, "papyrus/CardCollector_OpenPerk.psc")).read()
+        assert re.search(r"^Scriptname CardCollector_OpenPerk Extends Perk", psc, re.M | re.I) and "Function Fragment_Entry_00(ObjectReference" in psc
 h = open(os.path.join(ROOT, "src/Forms.h")).read()
 ids = {n: int(v, 16) for n, v in re.findall(r"\bk(\w+)\s*=\s*(0x[0-9A-Fa-f]+)", h)}
 want = {"Keyword": "KYWD", "Perk": "PERK", "Shop": "LVLI", "Often": "LVLI", "Seldom": "LVLI", "FirstPack": "ALCH"}

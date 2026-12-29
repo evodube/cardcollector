@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -13,7 +13,7 @@
 
 namespace
 {
-	constexpr auto kName = "WaifuCards";
+	constexpr auto kName = "CardCollector";
 
 	// ------------------------------------------------------------------ Present hook
 	// The game's own swap chain gets its Present replaced (the same approach as Holosong and Real Videos).
@@ -110,7 +110,7 @@ namespace
 		WNDCLASSEXW wc{ sizeof wc };
 		wc.lpfnWndProc = ::DefWindowProcW;
 		wc.hInstance = ::GetModuleHandleW(nullptr);
-		wc.lpszClassName = L"WaifuCardsDummy";
+		wc.lpszClassName = L"CardCollectorDummy";
 		::RegisterClassExW(&wc);
 		HWND wnd = ::CreateWindowExW(0, wc.lpszClassName, L"", WS_OVERLAPPEDWINDOW, 0, 0, 8, 8, nullptr, nullptr, wc.hInstance, nullptr);
 		if (!wnd) {
@@ -203,7 +203,7 @@ namespace
 			spdlog::info("Address Library found: {}", lib);
 			return true;
 		}
-		spdlog::critical("Address Library NOT FOUND: {} - install 'Address Library for F4SE Plugins' for your game version. Waifu Cards is switched off.", lib);
+		spdlog::critical("Address Library NOT FOUND: {} - install 'Address Library for F4SE Plugins' for your game version. Card Collector is switched off.", lib);
 		return false;
 	}
 }
@@ -222,7 +222,7 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Query(const F4SE::Query
 
 extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* a_f4se)
 {
-	// WaifuCards.log in Documents\My Games\Fallout4\F4SE (the last two runs kept as WaifuCards.1.log / .2.log)
+	// CardCollector.log in Documents\My Games\Fallout4\F4SE (the last two runs kept as CardCollector.1.log / .2.log)
 	F4SE::Init(a_f4se, { .log = true, .logLevel = REX::ELogLevel::Info, .logName = kName, .logPattern = "[%H:%M:%S.%e] [%l] %v", .logRotate = 2, .trampoline = false });
 	if (!CheckRuntime(a_f4se)) {
 		return false;

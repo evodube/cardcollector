@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -243,7 +243,6 @@ namespace wc
 			s.name = s.folder;
 			const std::string           key = Lower(s.folder);
 			std::map<std::string, Card> cards;
-			std::string                 cover;
 
 			Each(a_dir, [&](const fs::path& a_p) {
 				if (fs::is_directory(a_p, ec)) {
@@ -270,7 +269,6 @@ namespace wc
 						s.name = get("name");
 					}
 					s.about = get("about");
-					cover = Lower(get("cover"));
 					if (!get("cards").empty()) {
 						s.perPack = std::clamp(std::atoi(get("cards").c_str()), 1, 10);
 					}
@@ -286,7 +284,7 @@ namespace wc
 					s.world = Yes(ini, "world", true);
 					for (int i = 0; i < kRarities; ++i) {
 						const auto v = get(Lower(kCodes[i]).c_str());
-						s.odds[i] = v.empty() ? 0.0f : std::clamp(static_cast<float>(std::atof(v.c_str())), 0.0f, 1.0e6f);
+						s.odds[i] = v.empty() ? -1.0f : std::clamp(static_cast<float>(std::atof(v.c_str())), 0.0f, 100.0f);
 					}
 					return;
 				}
@@ -318,13 +316,6 @@ namespace wc
 				return;
 			}
 			std::ranges::stable_sort(s.cards, [](const Card& a, const Card& b) { return a.rarity != b.rarity ? a.rarity < b.rarity : a.id < b.id; });
-			// the front: the card asked for, or the rarest
-			s.cover = static_cast<int>(s.cards.size()) - 1;
-			for (std::size_t i = 0; i < s.cards.size() && !cover.empty(); ++i) {
-				if (Lower(s.cards[i].name) == cover) {
-					s.cover = static_cast<int>(i);
-				}
-			}
 			if (s.color == 0) {
 				// its own, always the same one for the same name
 				static constexpr std::uint32_t palette[] = { 0x3E8FD0, 0xC2477F, 0x3DA38A, 0x8A5BD1, 0xD08A32, 0xB8433F, 0x4C62C9, 0x5C9A3C };
@@ -426,31 +417,10 @@ namespace wc
 	}
 
 	// ------------------------------------------------------------------------------------------------ packs
-	Odds Chances(const CardSet& a_set, const Odds& a_odds)
-	{
-		const bool own = std::ranges::any_of(a_set.odds, [](float v) { return v > 0.0f; });
-		Odds       out{};
-		float      sum = 0.0f;
-		for (int i = 0; i < kRarities; ++i) {
-			out[i] = a_set.Count(static_cast<Rarity>(i)) > 0 ? (std::max)(0.0f, own ? a_set.odds[i] : a_odds[i]) : 0.0f;
-			sum += out[i];
-		}
-		if (sum <= 0.0f) {  // only cards of rarities the odds leave out: any of them
-			for (int i = 0; i < kRarities; ++i) {
-				out[i] = static_cast<float>(a_set.Count(static_cast<Rarity>(i)));
-				sum += out[i];
-			}
-		}
-		for (auto& v : out) {
-			v = sum > 0.0f ? v / sum : 0.0f;
-		}
-		return out;
-	}
-
-	std::vector<int> Roll(const CardSet& a_set, const Odds& a_odds, Rarity a_floor, const std::function<double()>& a_random)
+	std::vector<int> Roll(const CardSet& a_set, const Rates& a_rates, const std::function<double()>& a_random)
 	{
 		std::vector<int> out;
-		if (a_set.cards.empty()) {
+		if (a_set.cards.empty() || a_set.perPack <= 0) {
 			return out;
 		}
 		std::array<std::vector<int>, kRarities> by;  // each rarity's cards still not in this pack
@@ -458,46 +428,52 @@ namespace wc
 			by[static_cast<int>(a_set.cards[i].rarity)].push_back(static_cast<int>(i));
 		}
 		const auto full = by;
-		const auto base = Chances(a_set, a_odds);
-		for (int n = 0; n < a_set.perPack; ++n) {
-			Odds odds = base;
-			if (n == a_set.perPack - 1) {
-				// the last one: at least a_floor, if that leaves anything
-				Odds  high = base;
-				float sum = 0.0f;
-				for (int i = 0; i < kRarities; ++i) {
-					if (i < static_cast<int>(a_floor)) {
-						high[i] = 0.0f;
-					}
-					sum += high[i];
-				}
-				if (sum > 0.0f) {
-					odds = high;
-				}
-			}
-			float sum = 0.0f;
-			for (const float v : odds) {
-				sum += v;
-			}
-			double x = a_random() * sum;
-			int    r = -1;
-			for (int i = 0; i < kRarities; ++i) {
-				if (odds[i] <= 0.0f) {
-					continue;
-				}
-				r = i;
-				if (x < odds[i]) {
-					break;
-				}
-				x -= odds[i];
-			}
-			auto& left = by[r];
+		const auto take = [&](int a_r) {
+			auto& left = by[a_r];
 			if (left.empty()) {
-				left = full[r];  // every one of them is in already: round again
+				left = full[a_r];  // every one of them is in already: round again
 			}
 			const auto at = (std::min)(static_cast<std::size_t>(a_random() * static_cast<double>(left.size())), left.size() - 1);
 			out.push_back(left[at]);
 			left.erase(left.begin() + static_cast<std::ptrdiff_t>(at));
+		};
+		const auto most = static_cast<std::size_t>(a_set.perPack);
+
+		// one of each rarity, as often as its chance says; the rarest first, so a small pack never leaves one out
+		for (int r = kRarities - 1; r >= 0 && out.size() < most; --r) {
+			const float chance = a_set.odds[r] >= 0.0f ? a_set.odds[r] : a_rates.chance[r];
+			if (!full[r].empty() && a_random() * 100.0 < chance) {
+				take(r);
+			}
+		}
+		// the rest
+		Odds  fill{};
+		float sum = 0.0f;
+		for (int r = 0; r < kRarities; ++r) {
+			sum += fill[r] = full[r].empty() ? 0.0f : (std::max)(0.0f, a_rates.fill[r]);
+		}
+		if (sum <= 0.0f) {  // none of those in this set: its most common ones
+			for (int r = 0; r < kRarities; ++r) {
+				if (!full[r].empty()) {
+					sum = fill[r] = 1.0f;
+					break;
+				}
+			}
+		}
+		while (out.size() < most) {
+			double x = a_random() * sum;
+			int    pick = 0;
+			for (int r = 0; r < kRarities; ++r) {
+				if (fill[r] <= 0.0f) {
+					continue;
+				}
+				pick = r;
+				if (x < fill[r]) {
+					break;
+				}
+				x -= fill[r];
+			}
+			take(pick);
 		}
 		std::ranges::stable_sort(out, [&](int a, int b) { return a_set.cards[a].rarity < a_set.cards[b].rarity; });
 		return out;
@@ -531,7 +507,7 @@ namespace wc
 		std::error_code ec;
 		fs::create_directories(a_file.parent_path(), ec);
 		std::ofstream f(a_file, std::ios::binary | std::ios::trunc);
-		f << "; Which pack item belongs to which card set. Written by Waifu Cards: a set keeps its number for good, so that\r\n"
+		f << "; Which pack item belongs to which card set. Written by Card Collector: a set keeps its number for good, so that\r\n"
 			 "; the packs in your saves stay what they are. Renaming a set's folder? Change its name here too.\r\n";
 		for (std::size_t i = 0; i < folders.size(); ++i) {
 			if (!folders[i].empty()) {

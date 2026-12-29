@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes Meshes/WaifuCards/Pack.nif: a foil card pack that lies about like any other loose thing.
+"""Makes Meshes/CardCollector/Pack.nif: a foil card pack that lies about like any other loose thing.
 
     python tools/make_nif.py <the game's Props/Cigar/CigarettePack.nif>
 
@@ -87,7 +87,7 @@ def main():
     data += b"".join(struct.pack("<3H", *t) for t in tris)
     radius = math.sqrt((W / 2) ** 2 + (H / 2) ** 2 + (D / 2) ** 2)
     shape[at:] = struct.pack("<4f", 0, 0, H / 2, radius) + shape[at + 16:at + 28] + struct.pack("<QIHI", desc, len(tris), len(verts), len(data)) + data
-    names = [b"textures\\WaifuCards\\Pack_d.dds", b"textures\\WaifuCards\\Pack_n.dds"] + [b""] * 5 + [b"textures\\WaifuCards\\Pack_s.dds", b"", b""]
+    names = [b"textures\\CardCollector\\Pack_d.dds", b"textures\\CardCollector\\Pack_n.dds"] + [b""] * 5 + [b"textures\\CardCollector\\Pack_s.dds", b"", b""]
     old = []
     q = 4
     for _ in range(struct.unpack_from("<I", textures, 0)[0]):
@@ -96,8 +96,8 @@ def main():
         q += 4 + n
     assert [bool(o) for o in old] == [bool(n) for n in names], old  # the same slots as the game's
     textures[:] = struct.pack("<I", len(names)) + b"".join(struct.pack("<I", len(n)) + n for n in names)
-    nif.str = [s.replace(b"LowPoly_Pack", b"WaifuCardsPack") for s in nif.str]
-    out = os.path.join(ROOT, "dist/Data/Meshes/WaifuCards/Pack.nif")
+    nif.str = [s.replace(b"LowPoly_Pack", b"CardCollectorPack") for s in nif.str]
+    out = os.path.join(ROOT, "dist/Data/Meshes/CardCollector/Pack.nif")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     data = nif.write()
     open(out, "wb").write(data)

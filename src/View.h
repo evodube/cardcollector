@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -26,14 +26,17 @@ namespace wc
 {
 	enum class Sfx : std::uint8_t
 	{
-		Whoosh,  // the pack comes up, a card leaves
+		Whoosh,  // the pack turns over
 		Tear,
 		Slide,   // the cards come out
-		Flip,
+		Flip,    // a card's turned
+		Deal,    // ...and put with the others
 		Click,
-		ShineLow,   // S, SR
-		ShineHigh,  // SSR
-		ShineTop,   // UR, LR
+		ShineS,  // from here on: a good card, by rarity
+		ShineSR,
+		ShineSSR,
+		ShineUR,
+		ShineLR,
 		kCount
 	};
 
@@ -47,7 +50,9 @@ namespace wc
 	{
 		CardBack,
 		Foil,
-		FoilBack
+		FoilBack,
+		Emblem,
+		Holo  // the foil on the rarest cards: two patterns side by side
 	};
 
 	enum class Act : std::uint8_t
@@ -81,8 +86,10 @@ namespace wc
 	public:
 		virtual ~Host() = default;
 		virtual Pic  Picture(const Card& a_card, int a_height) = 0;            // loads by itself, dropped when no longer asked for
+		virtual Pic  Etched(const Card& a_card, int a_height) = 0;             // its engraving (Etch.h)
 		virtual Pic  File(const fs::path& a_file, int a_height) = 0;           // the same, for a set's own pack and card backs
 		virtual Pic  Art(Art a_art) = 0;
+		virtual void AddLight(ImDrawList* a_dl, bool a_on) = 0;                // on: what's drawn next is added to what's there, like light
 		virtual Pic  Video(const Card& a_card, bool a_sound) = 0;              // plays (looping) as long as it's asked for every frame
 		virtual void Play(Sfx a_sound, float a_volume, float a_pitch) = 0;
 		virtual int  Packs(const CardSet& a_set) = 0;                          // how many the player carries
@@ -115,7 +122,7 @@ namespace wc
 
 		// a_pull: indexes into the set's cards, rarest last; a_new and a_count: for each, whether it's the first one ever,
 		// and how many there are now. The collection already has them: closing halfway loses nothing.
-		void Open(const CardSet& a_set, std::vector<int> a_pull, std::vector<char> a_new, std::vector<std::uint32_t> a_count, const Odds& a_chances);
+		void Open(const CardSet& a_set, std::vector<int> a_pull, std::vector<char> a_new, std::vector<std::uint32_t> a_count);
 		void ShowCollection(std::string_view a_folder = {});
 		void Close();
 
@@ -198,7 +205,6 @@ namespace wc
 		std::vector<int>           _pull;
 		std::vector<char>          _new;
 		std::vector<std::uint32_t> _count;
-		Odds                       _odds{};
 		StepId                     _step = StepId::Enter;
 		float                      _t = 0;     // time in this step
 		int                        _at = 0;    // cards already turned and put away

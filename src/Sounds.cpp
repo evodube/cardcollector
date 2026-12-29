@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -15,14 +15,14 @@ namespace wc::sounds
 {
 	namespace
 	{
-		constexpr const wchar_t* kFiles[static_cast<int>(Sfx::kCount)] = { L"Whoosh", L"Tear", L"Slide", L"Flip", L"Click", L"ShineLow", L"ShineHigh", L"ShineTop" };
+		constexpr const wchar_t* kFiles[static_cast<int>(Sfx::kCount)] = { L"Whoosh", L"Tear", L"Slide", L"Flip", L"Deal", L"Click", L"ShineS", L"ShineSR", L"ShineSSR", L"ShineUR", L"ShineLR" };
 
 		struct Wav
 		{
 			WAVEFORMATEX              format{};
 			std::vector<std::uint8_t> pcm;
 		};
-		Wav               g_wavs[static_cast<int>(Sfx::kCount)];  // written by Load's thread, read once g_ready is set
+		std::vector<Wav>  g_wavs[static_cast<int>(Sfx::kCount)];  // written by Load's thread, read once g_ready is set
 		std::atomic<bool> g_ready{ false };
 
 		struct Voice
@@ -65,9 +65,19 @@ namespace wc::sounds
 	{
 		std::thread([]() {
 			for (int i = 0; i < static_cast<int>(Sfx::kCount); ++i) {
-				const auto file = std::filesystem::path(L"Data\\F4SE\\Plugins\\WaifuCards\\Sounds") / (std::wstring(kFiles[i]) + L".wav");
-				if (!Read(file, g_wavs[i])) {
-					spdlog::warn("Sound {} is missing, or not a 16 bit wav", Utf8(file));
+				// "Flip.wav", and "Flip 2.wav" to "Flip 4.wav" if they're there: a different one each time
+				for (int take = 1; take <= 4; ++take) {
+					const auto      file = std::filesystem::path(L"Data\\F4SE\\Plugins\\CardCollector\\Sounds") / (std::wstring(kFiles[i]) + (take > 1 ? L" " + std::to_wstring(take) : L"") + L".wav");
+					std::error_code ec;
+					if (take > 1 && !std::filesystem::exists(file, ec)) {
+						continue;
+					}
+					Wav w;
+					if (Read(file, w)) {
+						g_wavs[i].push_back(std::move(w));
+					} else {
+						spdlog::warn("Sound {} is missing, or not a 16 bit wav", Utf8(file));
+					}
 				}
 			}
 			if (fv::AudioEngine::Get().EnsureInit()) {
@@ -81,10 +91,12 @@ namespace wc::sounds
 		if (!g_ready || a_volume <= 0.0f) {
 			return;
 		}
-		const auto& w = g_wavs[static_cast<int>(a_sound)];
-		if (w.pcm.empty()) {
+		const auto& takes = g_wavs[static_cast<int>(a_sound)];
+		if (takes.empty()) {
 			return;
 		}
+		static std::size_t turn = 0;
+		const auto&        w = takes[turn++ % takes.size()];
 		// one that's finished, or a new one
 		Voice* use = nullptr;
 		for (auto& v : g_voices) {

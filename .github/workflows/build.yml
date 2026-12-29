@@ -1,4 +1,4 @@
-name: Build Waifu Cards
+name: Build Card Collector
 
 on:
   push:
@@ -51,7 +51,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          xmake build -y -v WaifuCards 2>&1 | Tee-Object -FilePath logs/build.txt
+          xmake build -y -v CardCollector 2>&1 | Tee-Object -FilePath logs/build.txt
           $code = $LASTEXITCODE
           Select-String -Path logs/build.txt -Pattern '(: (fatal )?error |error:)' | Select-Object -First 40 | ForEach-Object { Write-Output "::error::$($_.Line.Trim())" }
           if ($code -ne 0) { exit 1 }
@@ -129,12 +129,12 @@ jobs:
           # from inside papyrus/, so the scripts are top level (from the repo root Caprica puts them in a
           # 'papyrus' namespace: out/Scripts/papyrus/, and the wrong script names)
           Push-Location papyrus
-          ../caprica-bin/Caprica.exe -g fallout4 -i "../vanilla-base;." -f ../vanilla-base/Institute_Papyrus_Flags.flg -o ../out/Scripts WaifuCards.psc WaifuCards_OpenPerk.psc
+          ../caprica-bin/Caprica.exe -g fallout4 -i "../vanilla-base;." -f ../vanilla-base/Institute_Papyrus_Flags.flg -o ../out/Scripts CardCollector.psc CardCollector_OpenPerk.psc
           $code = $LASTEXITCODE
           Pop-Location
           if ($code -ne 0) { throw "Caprica failed" }
           Get-ChildItem -Recurse out/Scripts
-          foreach ($n in 'WaifuCards', 'WaifuCards_OpenPerk') { if (-not (Test-Path "out/Scripts/$n.pex")) { throw "$n.pex not at out/Scripts/" } }
+          foreach ($n in 'CardCollector', 'CardCollector_OpenPerk') { if (-not (Test-Path "out/Scripts/$n.pex")) { throw "$n.pex not at out/Scripts/" } }
 
       - name: Package
         shell: pwsh
@@ -143,28 +143,28 @@ jobs:
           $plugins = "$out/Data/F4SE/Plugins"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           Copy-Item -Recurse dist/Data "$out/Data"
-          New-Item -ItemType Directory -Force -Path "$plugins/WaifuCards/Fonts", "$out/Data/Scripts/Source/User" | Out-Null
-          Copy-Item build/out/F4SE/Plugins/WaifuCards.dll "$plugins/"
-          Copy-Item assets/fonts/* "$plugins/WaifuCards/Fonts/"
+          New-Item -ItemType Directory -Force -Path "$plugins/CardCollector/Fonts", "$out/Data/Scripts/Source/User" | Out-Null
+          Copy-Item build/out/F4SE/Plugins/CardCollector.dll "$plugins/"
+          Copy-Item assets/fonts/* "$plugins/CardCollector/Fonts/"
           Copy-Item out/Scripts/*.pex "$out/Data/Scripts/"
           Copy-Item papyrus/*.psc "$out/Data/Scripts/Source/User/"
-          foreach ($f in "LICENSE.txt","EXCEPTIONS.txt","THIRD-PARTY-NOTICES.txt","README.txt") { Copy-Item $f "$plugins/WaifuCards/" }
+          foreach ($f in "LICENSE.txt","EXCEPTIONS.txt","THIRD-PARTY-NOTICES.txt","README.txt") { Copy-Item $f "$plugins/CardCollector/" }
           Get-ChildItem -Recurse $out | Format-Table FullName, Length
 
       - name: Publish package to dist branch
         shell: pwsh
         run: |
           Copy-Item -Recurse package $env:RUNNER_TEMP/dist-out
-          if (Test-Path build/out/F4SE/Plugins/WaifuCards.pdb) { Copy-Item build/out/F4SE/Plugins/WaifuCards.pdb $env:RUNNER_TEMP/dist-out/ }
+          if (Test-Path build/out/F4SE/Plugins/CardCollector.pdb) { Copy-Item build/out/F4SE/Plugins/CardCollector.pdb $env:RUNNER_TEMP/dist-out/ }
           "run ${{ github.run_id }} sha ${{ github.sha }}" | Out-File $env:RUNNER_TEMP/dist-out/BUILD.txt
           cd $env:RUNNER_TEMP/dist-out
           git init -q -b dist
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
-          git add -A; git commit -q -m "Waifu Cards build ${{ github.run_id }}"
+          git add -A; git commit -q -m "Card Collector build ${{ github.run_id }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dist
 
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: WaifuCards
+          name: CardCollector
           path: package/

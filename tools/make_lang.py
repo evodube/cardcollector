@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EN = os.path.join(ROOT, "dist/Data/F4SE/Plugins/WaifuCards/Lang/en.json")
+EN = os.path.join(ROOT, "dist/Data/F4SE/Plugins/CardCollector/Lang/en.json")
 
 
 def lines():

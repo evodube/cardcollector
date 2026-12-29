@@ -1,4 +1,4 @@
-// Waifu Cards - collectible card packs for Fallout 4
+// Card Collector - collectible card packs for Fallout 4
 // Copyright (C) 2026 evodube
 //
 // This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
 //
 // Additional permissions: the Modding Exception and the GPL-3.0 Linking
 // Exception from CommonLibF4 apply (see EXCEPTIONS.txt).
-// Source code: https://github.com/evodube/WaifuCards
+// Source code: https://github.com/evodube/CardCollector
 
 #include "Lang.h"
 
@@ -72,7 +72,7 @@ namespace wc::lang
 	void Load(const std::string& a_forced)
 	{
 		const auto language = a_forced.empty() ? GameLanguage() : Lower(a_forced);
-		const auto path = std::filesystem::path(L"Data\\F4SE\\Plugins\\WaifuCards\\Lang") / Widen(language + ".json");
+		const auto path = std::filesystem::path(L"Data\\F4SE\\Plugins\\CardCollector\\Lang") / Widen(language + ".json");
 		std::ifstream file(path, std::ios::binary);
 		if (!file) {
 			spdlog::info("Lang: {} (no {}.json: English)", language, language);
