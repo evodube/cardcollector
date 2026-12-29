@@ -658,7 +658,7 @@ namespace Overlay
 			Pic  Art(wc::Art a_art) override
 			{
 				static const fs::path dir = L"Data\\F4SE\\Plugins\\CardCollector\\Art";
-				static const fs::path files[] = { dir / L"CardBack.png", dir / L"Foil.png", dir / L"FoilBack.png", dir / L"Emblem.png", dir / L"Holo.png" };
+				static const fs::path files[] = { dir / L"CardBack.png", dir / L"Foil.png", dir / L"FoilBack.png", dir / L"Emblem.png" };
 				return pictures::Get(files[static_cast<int>(a_art)], 1024);
 			}
 			Pic  Video(const Card& a_card, bool a_sound) override { return video::Get(g_dev, g_ctx, a_card.video, static_cast<int>(g_displayH * 0.74f), a_sound ? Cfg().videoVolume : 0.0f); }

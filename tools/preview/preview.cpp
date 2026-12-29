@@ -78,14 +78,22 @@ struct Demo final : Host
 	static std::string Key(const fs::path& p) { std::string s; for (char c : Utf8(p.lexically_normal())) s += isalnum(static_cast<unsigned char>(c)) ? c : '_'; return s; }
 	Pic Of(Image* i) { return i ? Pic{ static_cast<ImTextureID>(i), i->w, i->h } : Pic{}; }
 	Pic Picture(const Card& c, int) override { return Of(Load(dir + "/img/" + Key(c.image.empty() ? c.video : c.image))); }
-	Pic Etched(const Card& c, int) override
+	Pic Etched(const Card& c, int a_height) override
 	{
-		auto& e = g_img["etched " + c.id];
-		if (!e.w) if (const auto* i = Load(dir + "/img/" + Key(c.image.empty() ? c.video : c.image))) { Etch(i->px.data(), i->w, i->h, e.px); e.w = i->w * 2; e.h = i->h; }
+		const bool small = a_height < 400;  // as Pictures.cpp has it: made for the size it's shown at
+		auto& e = g_img[(small ? "etched small " : "etched ") + c.id];
+		if (!e.w) if (const auto* i = Load(dir + "/img/" + Key(c.image.empty() ? c.video : c.image))) {
+			Image s = *i;
+			if (small) {
+				const int k = 4; s.w = i->w / k; s.h = i->h / k;
+				for (int y = 0; y < s.h; ++y) for (int x = 0; x < s.w; ++x) for (int q = 0; q < 4; ++q) s.px[(size_t(y) * s.w + x) * 4 + q] = i->px[(size_t(y * k + k / 2) * i->w + x * k + k / 2) * 4 + q];
+			}
+			Etch(s.px.data(), s.w, s.h, e.px); e.w = s.w * kEtchParts; e.h = s.h;
+		}
 		return Of(&e);
 	}
 	Pic File(const fs::path& p, int) override { return Of(Load(dir + "/img/" + Key(p))); }
-	Pic Art(wc::Art a) override { return Of(Load(dir + "/img/" + (a == wc::Art::CardBack ? "CardBack" : a == wc::Art::Foil ? "Foil" : a == wc::Art::Emblem ? "Emblem" : a == wc::Art::Holo ? "Holo" : "FoilBack"))); }
+	Pic Art(wc::Art a) override { return Of(Load(dir + "/img/" + (a == wc::Art::CardBack ? "CardBack" : a == wc::Art::Foil ? "Foil" : a == wc::Art::Emblem ? "Emblem" : "FoilBack"))); }
 	Pic Video(const Card& c, bool) override { if (!started.contains(c.id)) started[c.id] = now; char b[32]; std::snprintf(b, sizeof b, "/%03d", int((now - started[c.id]) * 12) % 72 + 1); return Of(Load(dir + "/vid/" + Key(c.video) + b)); }
 	void Play(Sfx s, float v, float p) override { char b[64]; std::snprintf(b, sizeof b, "%.3f %d %.2f %.2f", now, int(s), v, p); sounds.push_back(b); }
 	int Packs(const CardSet& s) override { return packs[s.folder]; }

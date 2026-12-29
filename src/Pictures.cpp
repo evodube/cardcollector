@@ -113,7 +113,7 @@ namespace wc::pictures
 						std::vector<std::uint8_t> out;
 						Etch(d.image.rgba.data(), d.image.w, d.image.h, out);
 						d.image.rgba = std::move(out);
-						d.image.w *= 2;
+						d.image.w *= kEtchParts;
 					}
 				} catch (const std::exception& e) {
 					error = e.what();

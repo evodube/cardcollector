@@ -52,7 +52,7 @@ def material(work, cards):
                 for i in range(len(b) // n):
                     with open(os.path.join(out, f"{i + 1:03d}"), "wb") as o:
                         o.write(struct.pack("<ii", 600, 900) + b[i * n:(i + 1) * n])
-    for a in ("CardBack", "Foil", "FoilBack", "Emblem", "Holo"):
+    for a in ("CardBack", "Foil", "FoilBack", "Emblem"):
         raw(Image.open(os.path.join(ROOT, f"dist/Data/F4SE/Plugins/CardCollector/Art/{a}.png")), os.path.join(work, "img", a))
     y, x = np.mgrid[0:270, 0:480]
     raw(Image.fromarray(np.dstack([150 - y * .25, 150 - y * .2, 118 - y * .18]).astype("u1")), os.path.join(work, "img/bg"))

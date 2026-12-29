@@ -7,7 +7,6 @@ CardBack.png   the back of every card, unless a set has its own
 Foil.png       a grey foil wrapper: the plugin tints it with the set's colour
 FoilBack.png   its back, with the seam down the middle
 Emblem.png     what's on the front of a pack: a fan of cards behind a star. See-through, for any color of foil
-Holo.png       the foil on SSR, UR and LR cards: two patterns of facets side by side, white, only their see-throughness differs
 Pack_d/_n/_s.dds  the pack lying in the world (front on the left half, back on the right)
 """
 import math
@@ -152,40 +151,6 @@ def emblem(w=768, h=768, ss=2):
     return im.resize((w, h), Image.LANCZOS)
 
 
-def holo(w=512, h=768):
-    def half(seed):
-        r = np.random.default_rng(seed)
-        # little facets (nearest of a jittered grid of points), each with its own brightness, a few of them bright
-        g, ny, nx = 9, h // 9 + 3, w // 9 + 3
-        px = (np.arange(nx)[None, :] + r.random((ny, nx)) - 1) * g
-        py = (np.arange(ny)[:, None] + r.random((ny, nx)) - 1) * g
-        val = r.random((ny, nx)) ** 2.6
-        yy, xx = np.mgrid[0:h, 0:w].astype("f4")
-        best, second, out = np.full((h, w), 1e9), np.full((h, w), 1e9), np.zeros((h, w))
-        cy, cx = (yy // g).astype(int) + 1, (xx // g).astype(int) + 1
-        for dy in (-1, 0, 1):
-            for dx in (-1, 0, 1):
-                j, i = np.clip(cy + dy, 0, ny - 1), np.clip(cx + dx, 0, nx - 1)
-                d = np.hypot(px[j, i] - xx, py[j, i] - yy)
-                near = d < best
-                second = np.where(near, best, np.minimum(second, d))
-                out = np.where(near, val[j, i], out)
-                best = np.where(near, d, best)
-        edge = np.clip((second - best) / 1.2, 0, 1)
-        a = 0.10 + 0.78 * out * (0.55 + 0.45 * edge)
-        # fine lines, as brushed metal has, and a scatter of points
-        a += 0.07 * np.sin((xx * 0.8 + yy * 0.6) * 1.5)
-        im = Image.new("L", (w, h))
-        d = ImageDraw.Draw(im)
-        for _ in range(170):
-            x, y, s = r.random() * w, r.random() * h, 1.5 + 4.5 * r.random() ** 3
-            d.polygon([(x, y - s), (x + s * .2, y - s * .2), (x + s, y), (x + s * .2, y + s * .2), (x, y + s), (x - s * .2, y + s * .2), (x - s, y), (x - s * .2, y - s * .2)], fill=255)
-        return np.clip(np.maximum(a, np.asarray(im.filter(ImageFilter.GaussianBlur(0.6)), "f4") / 255), 0, 1)
-
-    a = np.concatenate([half(1), half(2)], 1) * 255
-    return Image.fromarray(np.dstack([np.full_like(a, 255)] * 3 + [a]).astype("u1"), "RGBA")
-
-
 def foil(back, w=576, h=1024):
     """grey foil, brightness 0-255 with 150 or so as its middle; pinked and crimped ends, see-through outside"""
     yy, xx = np.mgrid[0:h, 0:w].astype("f4")
@@ -309,7 +274,6 @@ def main():
     foil(True).save(os.path.join(ART, "FoilBack.png"), optimize=True)
     emb = emblem()
     emb.save(os.path.join(ART, "Emblem.png"), optimize=True)
-    holo().save(os.path.join(ART, "Holo.png"), optimize=True)
     d = world_texture(emb)
     dds(d, os.path.join(TEX, "Pack_d.dds"), "DXT1")
     # bumps from the foil's own shading; a shiny wrapper (red: how strong, green: how sharp)

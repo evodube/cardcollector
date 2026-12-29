@@ -51,8 +51,7 @@ namespace wc
 		CardBack,
 		Foil,
 		FoilBack,
-		Emblem,
-		Holo  // the foil on the rarest cards: two patterns side by side
+		Emblem
 	};
 
 	enum class Act : std::uint8_t

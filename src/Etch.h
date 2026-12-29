@@ -9,15 +9,16 @@
 
 #pragma once
 
-// The engraving on SSR, UR and LR cards, like a textured trading card's: fine ridges that run across the card and bend
-// round what's in the picture. Made from the picture itself, so any card has its own. No game code.
+// The texture of SSR, UR and LR cards, as full art trading cards have it: hair-fine ridges in wide, gentle arcs, with a
+// glittering grain; faces and skin are left smooth. Made from the picture itself, so any card has its own. No game code.
 
 #include <cstdint>
 #include <vector>
 
 namespace wc
 {
-	// a_rgba: a_w x a_h. a_out: twice as wide, white, only its alpha matters: on the left the ridges that light from one side
-	// catches, on the right the ones light from the other side does.
+	// a_rgba: a_w x a_h. a_out: kEtchParts times as wide, white; only its alpha matters. Side by side: what light from one
+	// side catches, what light from the other side does, and the shade in the ridges.
+	inline constexpr int kEtchParts = 3;
 	void Etch(const std::uint8_t* a_rgba, int a_w, int a_h, std::vector<std::uint8_t>& a_out);
 }

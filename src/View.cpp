@@ -12,6 +12,8 @@
 #endif
 #include "View.h"
 
+#include "Etch.h"
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -140,7 +142,7 @@ namespace wc
 			std::erase_if(rows, [&](float v) { return v < a_v0 || v > a_v1; });
 			std::ranges::sort(rows);
 		}
-		const int nx = (a_jag0 > 0 || a_jag1 > 0) ? 44 : 18;
+		const int nx = (a_jag0 > 0 || a_jag1 > 0) ? 44 : 22;
 		const int nr = static_cast<int>(rows.size());
 		_dl->PushTextureID(a_tex);
 		_dl->PrimReserve((nr - 1) * nx * 6, nr * (nx + 1));
@@ -221,39 +223,33 @@ namespace wc
 			const float k = 0.25f + 0.06f * std::sin(_time * 5);
 			Mesh(a_p, w, a_h, ImGui::GetIO().Fonts->TexID, [&](float, float v) { return Fade(Shade(RarityColor(a_card.rarity), k * (1.3f - v * 0.6f)), (a_tint >> 24) / 255.0f); }, white, white, 0, 1, r);
 		}
-		// From SSR up the card is foil: light on tiny facets, running over it as it moves. It only ever adds light, a band at a
-		// time: the picture's own colors stay as they are. Anything below SSR is the picture and nothing else.
+		// From SSR up the card's textured foil (Etch.h): a little shade in its ridges, and rainbow light that slants across it
+		// as it moves. The light is added to the picture, never laid over it. Below SSR it's the picture and nothing else.
 		const int   level = static_cast<int>(a_card.rarity) - static_cast<int>(Rarity::SSR);
 		const float al = (a_tint >> 24) / 255.0f * _look.foilPct / 60.0f;
 		if (!pic.id || level < 0 || al <= 0 || a_h < 150 * _u) {
 			return;
 		}
-		// seen up close, the card's engraved like a textured trading card; small, its ridges would only flicker, so it's
-		// facets there. An LR has both.
-		const bool  close = a_h > 420 * _u;
-		const float lean = a_p.yaw * 0.95f + a_p.pitch * 0.7f;
-		const float hue = level == 0 ? 0.16f : level == 1 ? 0.45f : 0.60f;
-		const auto  shine = [&](const Pic& a_tex, float a_strength, float a_base, float a_wide) {
-			if (!a_tex.id) {
-				return;
-			}
-			for (int layer = 0; layer < 2; ++layer) {
-				// each half of the pattern catches the light at its own moment, so parts of it light up in turn
-				const float way = layer ? -0.75f : 1.0f;
-				const float pos = lean * way + _time * 0.055f * way + layer * 0.37f + a_card.id.size() * 0.13f;
-				Mesh(a_p, w, a_h, a_tex.id, [&](float u, float v) {
-					const float x = u * 0.75f + v * (layer ? -0.45f : 0.55f) - pos;
-					const float band = std::pow(0.5f + 0.5f * std::cos(x * 2 * kPi * 1.15f), a_wide);
-					return Hue(u * 0.8f + v * 0.6f + pos, hue, 1.0f, Clamp01((a_base + band) * a_strength * al));
-				}, ImVec2(layer * 0.5f, 0), ImVec2(layer * 0.5f + 0.5f, 1), 0, 1, r);
-			}
-		};
-		_host->AddLight(_dl, true);
-		if (close) {
-			shine(_host->Etched(a_card, static_cast<int>(a_h)), level == 0 ? 0.44f : level == 1 ? 0.50f : 0.54f, 0.22f, 3.0f);
+		const auto etched = _host->Etched(a_card, static_cast<int>(a_h));
+		if (!etched.id) {
+			return;
 		}
-		if (!close || level == 2) {
-			shine(_host->Art(Art::Holo), close ? 0.34f : 0.40f, 0.05f, 5.0f);
+		constexpr float part = 1.0f / kEtchParts;
+		Mesh(a_p, w, a_h, etched.id, [&](float, float) { return IM_COL32(28, 24, 48, static_cast<int>(255 * Clamp01(0.17f * al))); }, ImVec2(part * 2, 0), ImVec2(1, 1), 0, 1, r);
+
+		const float lean = a_p.yaw * 1.1f + a_p.pitch * 0.8f + _time * 0.045f + a_card.id.size() * 0.13f;
+		const float strength = level == 0 ? 0.56f : level == 1 ? 0.67f : 0.78f, color = level == 0 ? 0.34f : level == 1 ? 0.52f : 0.66f;
+		_host->AddLight(_dl, true);
+		for (int side = 0; side < 2; ++side) {
+			// the two flanks of the ridges light up one after the other: that's what makes them stand out
+			const float pos = lean + side * 0.045f;
+			Mesh(a_p, w, a_h, etched.id, [&](float u, float v) {
+				// streaks from the upper right to the lower left, some wide, some narrow
+				const float x = u * kCard * 0.80f + v * 0.60f - pos;
+				const float wide = 0.5f + 0.5f * std::cos(x * 13.0f), thin = 0.5f + 0.5f * std::cos(x * 29.0f + 1.3f);
+				const float streak = wide * wide * wide * 0.75f + thin * thin * thin * thin * thin * 0.40f;
+				return Hue(x * 2.3f + 0.1f, color, 1.0f, Clamp01((0.09f + streak) * strength * al));
+			}, ImVec2(part * side, 0), ImVec2(part * (side + 1), 1), 0, 1, r);
 		}
 		_host->AddLight(_dl, false);
 	}

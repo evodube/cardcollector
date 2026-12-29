@@ -29,7 +29,7 @@ Collection
     Q / E            the set before / after; click a rarity to see only those
 
 Every pack has a C, an R and an S. One in two has an SR, 15% an SSR, 5% a UR and 2.5% an LR.
-SSR, UR and LR cards are foil.
+SSR, UR and LR cards are textured foil, like full art trading cards. Each gets its texture from its own picture.
 
 Your collection is part of your save: each character has their own.
 
