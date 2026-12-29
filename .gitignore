@@ -1,0 +1,11 @@
+.vs/
+.xmake-cache/
+.xmake/
+__pycache__/
+build/
+package/
+vcpkg-bincache/
+vcpkg/
+vcpkg_installed/
+vsxmake*/
+out/
