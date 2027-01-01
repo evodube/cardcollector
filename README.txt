@@ -35,6 +35,9 @@ Your collection is part of your save: each character has their own.
 
 Your own cards: see "How to add cards.txt" in Data\CardCollector. A picture in a folder is all it takes.
 
+Each set's packs have their own color, and its name printed on them. Change both in the game: F4SE Menu Framework >
+Card Collector > Settings > "Your sets: names and colors".
+
 Rarity rates, price, how many packs there are and the rest:
           F4SE Menu Framework > Card Collector, or Data\F4SE\Plugins\CardCollector.ini
 Log:      Documents\My Games\Fallout4\F4SE\CardCollector.log
