@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include <imgui.h>
 
@@ -118,14 +120,19 @@ namespace wc
 					odd = odd || (r[1] > 0x24F && !(r[0] >= 0x2000 && r[1] <= 0x206F));
 				}
 				for (const auto& f : a_fonts) {
-					std::error_code ec;
-					if (!std::filesystem::exists(std::filesystem::path(reinterpret_cast<const char8_t*>(f.c_str())), ec)) {
+					// read here: on Windows ImGui's own file functions only work once it has a context (at the game's start
+					// there's none yet), and that one belongs to the render thread
+					std::ifstream           in(std::filesystem::path(reinterpret_cast<const char8_t*>(f.c_str())), std::ios::binary);
+					const std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+					if (bytes.empty()) {
 						continue;
 					}
+					void* data = ImGui::MemAlloc(bytes.size());  // the atlas frees it
+					std::memcpy(data, bytes.data(), bytes.size());
 					ImFontConfig c;
 					c.MergeMode = !_atlas.Fonts.empty();
 					c.OversampleH = c.OversampleV = 1;
-					_atlas.AddFontFromFileTTF(f.c_str(), kPx, &c, _ranges.Data);
+					_atlas.AddFontFromMemoryTTF(data, static_cast<int>(bytes.size()), kPx, &c, _ranges.Data);
 					if (!odd) {
 						break;
 					}
@@ -135,6 +142,11 @@ namespace wc
 				}
 				_atlas.Flags |= ImFontAtlasFlags_NoMouseCursors | ImFontAtlasFlags_NoBakedLines;
 				_atlas.GetTexDataAsAlpha8(&_px, &_w, &_h);
+				if (!_px) {  // a font file that isn't one
+					_atlas.Clear();
+					_atlas.AddFontDefault();
+					_atlas.GetTexDataAsAlpha8(&_px, &_w, &_h);
+				}
 				_font = _atlas.Fonts[0];
 			}
 

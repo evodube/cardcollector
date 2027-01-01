@@ -56,6 +56,16 @@ jobs:
           Select-String -Path logs/build.txt -Pattern '(: (fatal )?error |error:)' | Select-Object -First 40 | ForEach-Object { Write-Output "::error::$($_.Line.Trim())" }
           if ($code -ne 0) { exit 1 }
 
+      - name: Paint packs (as while the game starts)
+        if: steps.build.outcome == 'success'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path logs | Out-Null
+          xmake build -y PaintTest 2>&1 | Tee-Object -FilePath logs/paint.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ./build/test/PaintTest.exe logs 2>&1 | Tee-Object -Append -FilePath logs/paint.txt
+          if ($LASTEXITCODE -ne 0) { Write-Output "::error::painting packs failed ($LASTEXITCODE)"; exit 1 }
+
       - name: Publish logs to ci-logs branch
         if: always()
         shell: pwsh

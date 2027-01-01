@@ -59,7 +59,8 @@ namespace wc::game
 			kPrice,
 			kPerk,
 			kEquip,
-			kOpen
+			kOpen,
+			kPaint
 		};
 		template <class Fn>
 		bool Fenced(Part a_part, const char* a_what, Fn a_fn)  // no C++ objects with destructors in here: __try needs that
@@ -286,24 +287,28 @@ namespace wc::game
                         }
                     }
 				};
+				const auto art = [&]() {
+					const fs::path dir2 = L"Data\\F4SE\\Plugins\\CardCollector\\Art";
+					try {
+						foil = ReadPixels(dir2 / L"Foil.png");
+						foilBack = ReadPixels(dir2 / L"FoilBack.png");
+						emblem = ReadPixels(dir2 / L"Emblem.png");
+						wear = ReadPixels(dir2 / L"Wear.png");
+					} catch (const std::exception& e) {
+						spdlog::warn("Packs: {}", e.what());  // (without the foil nothing's painted)
+					}
+				};
+				// fenced: if anything goes wrong in here, packs look like they did before; the game goes on
 				const auto thread = [&](bool a_first) {
 					Decode::ThreadInit();
 					if (a_first) {
-						const fs::path art = L"Data\\F4SE\\Plugins\\CardCollector\\Art";
-						try {
-							foil = ReadPixels(art / L"Foil.png");
-							foilBack = ReadPixels(art / L"FoilBack.png");
-							emblem = ReadPixels(art / L"Emblem.png");
-							wear = ReadPixels(art / L"Wear.png");
-						} catch (const std::exception& e) {
-							spdlog::warn("Packs: {}", e.what());  // (without the foil nothing's painted)
-						}
+						Fenced(kPaint, "Pack art", [&]() { art(); return true; });
 						read = true;
 						read.notify_all();
 					} else {
 						read.wait(false);
 					}
-					work();
+					Fenced(kPaint, "Painting packs", [&]() { work(); return true; });
 					Decode::ThreadShutdown();
 				};
 				{
