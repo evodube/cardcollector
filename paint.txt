@@ -1,0 +1,7 @@
+[0m[32;1m[ 15%]:[0m [36;1m<PaintTest>[0m compiling.releasedbg tests\paint_test.cpp[0m
+[0m[32;1m[ 15%]:[0m [36;1m<PaintTest>[0m compiling.releasedbg src\Wrapper.cpp[0m
+[0m[33;1mD:\a\cardcollector\cardcollector\src\../third_party/stb_dxt.h(619): warning C4505: 'stb_compress_bc4_block': unreferenced function with internal linkage has been removed
+D:\a\cardcollector\cardcollector\src\../third_party/stb_dxt.h(624): warning C4505: 'stb_compress_bc5_block': unreferenced function with internal linkage has been removed[0m
+[0m[32;1m[ 79%]:[0m [36;1m<PaintTest>[0m [36;1mlinking.releasedbg PaintTest.exe[0m
+[0m[32;1m[100%]:[0m [32;1mbuild ok, spent 4.484s[0m
+4 of 4 packs painted, ImGui context: none
