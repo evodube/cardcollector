@@ -10,6 +10,7 @@
 #include "Settings.h"
 
 #include "F4SEMenuFramework.h"
+#include "Game.h"
 #include "Lang.h"
 
 namespace Settings
@@ -136,6 +137,97 @@ namespace Settings
 			return c;
 		}
 
+		// ---- each set's packs: what's written on them, and their color. Kept in the set's own Set.ini, where it goes along
+		// when the set's shared.
+		struct Edit
+		{
+			char  name[96]{};
+			float color[3]{};
+			bool  changed = false;
+		};
+
+		void Color(Edit& a_e, std::uint32_t a_rgb)
+		{
+			for (int k = 0; k < 3; ++k) {
+				a_e.color[k] = ((a_rgb >> (16 - 8 * k)) & 255) / 255.0f;
+			}
+		}
+
+		void SetsPart()
+		{
+			static std::map<std::string, Edit>              edits;
+			static std::shared_ptr<const wc::Library> shown;
+			static std::string                              failed;
+			const auto                                      lib = wc::game::Cards();
+			if (lib != shown) {  // read again
+				shown = lib;
+				std::erase_if(edits, [](const auto& a_e) { return !a_e.second.changed; });
+			}
+			SeparatorText(T("menu.sets"));
+			TextWrapped("%s", T(lib && !lib->sets.empty() ? "menu.sets.intro" : "menu.sets.none"));
+			if (!lib) {
+				return;
+			}
+			bool write = false;
+			for (const auto& s : lib->sets) {
+				auto [it, fresh] = edits.try_emplace(s.folder);
+				auto& e = it->second;
+				if (fresh) {
+					std::snprintf(e.name, sizeof e.name, "%s", s.name.c_str());
+					Color(e, s.color);
+				}
+				PushID(s.folder.c_str());
+				ColorButton("##now", ImVec4(e.color[0], e.color[1], e.color[2], 1.0f), ImGuiColorEditFlags_NoTooltip, ImVec2(0, 0));
+				SameLine();
+				if (TreeNode((s.folder + "###set").c_str())) {
+					SetNextItemWidth(Room() * 0.45f);
+					e.changed |= InputText(Label("menu.sets.name").c_str(), e.name, sizeof e.name);
+					SetNextItemWidth(Room() * 0.45f);
+					e.changed |= ColorEdit3(Label("menu.sets.color").c_str(), e.color);
+					for (std::size_t i = 0; i < wc::kPackColors; ++i) {
+						const auto c = wc::PackColor(i);
+						if (i % 8) {
+							SameLine();
+						}
+						if (ColorButton(std::format("##color{}", i).c_str(), ImVec4(((c >> 16) & 255) / 255.0f, ((c >> 8) & 255) / 255.0f, (c & 255) / 255.0f, 1.0f), ImGuiColorEditFlags_NoTooltip, ImVec2(0, 0))) {
+							Color(e, c);
+							e.changed = true;
+						}
+					}
+					if (!s.packFront.empty()) {
+						TextWrapped("%s", T("menu.sets.own"));
+					}
+					if (failed == s.folder) {
+						TextWrapped("%s", T("menu.sets.failed"));
+					}
+					TreePop();
+				}
+				PopID();
+				write |= e.changed;
+			}
+			if (!write || IsAnyItemActive()) {  // still typing, or dragging a color
+				return;
+			}
+			for (const auto& s : lib->sets) {
+				auto& e = edits[s.folder];
+				if (!e.changed) {
+					continue;
+				}
+				e.changed = false;
+				std::uint32_t rgb = 0;
+				for (const float c : e.color) {
+					rgb = rgb << 8 | static_cast<std::uint32_t>(std::lround(std::clamp(c, 0.0f, 1.0f) * 255));
+				}
+				if (wc::WriteSet(wc::game::SetFolder(s.folder), e.name, rgb)) {
+					failed.clear();
+				} else {
+					failed = s.folder;
+					spdlog::warn("Packs: {}'s Set.ini can't be written", s.folder);
+				}
+			}
+			wc::game::Refresh();
+		}
+
 		void __stdcall RenderPage()
 		{
 			auto& d = g_data;
@@ -171,6 +263,8 @@ namespace Settings
 			changed |= Slider("menu.often", &d.often, 0, 100, "%d%%", "menu.often.tip");
 			changed |= Slider("menu.seldom", &d.seldom, 0, 100, "%d%%", "menu.seldom.tip");
 			changed |= Slider("menu.lying", &d.lying, 0, 100, "%d%%", "menu.lying.tip");
+
+			SetsPart();
 
 			SeparatorText(T("menu.opening"));
 			changed |= Box("menu.autoopen", &d.look.autoOpen);

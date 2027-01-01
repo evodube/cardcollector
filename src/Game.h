@@ -41,6 +41,7 @@ namespace wc::game
 	int                            Packs(const CardSet& a_set);  // carried, as of the last look
 	void                           LookAtPacks();       // look again soon
 	void                           Refresh();           // read the card folders again (new cards, new sets)
+	std::filesystem::path          SetFolder(const std::string& a_folder);  // where a set is
 	void                           OpenCarried(const std::string& a_folder);  // one of the player's
 	void                           Seen(const std::string& a_id);
 	std::optional<Opened>          TakeOpened();        // the next one to show

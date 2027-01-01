@@ -87,7 +87,7 @@ def main():
     data += b"".join(struct.pack("<3H", *t) for t in tris)
     radius = math.sqrt((W / 2) ** 2 + (H / 2) ** 2 + (D / 2) ** 2)
     shape[at:] = struct.pack("<4f", 0, 0, H / 2, radius) + shape[at + 16:at + 28] + struct.pack("<QIHI", desc, len(tris), len(verts), len(data)) + data
-    names = [b"textures\\CardCollector\\Pack_d.dds", b"textures\\CardCollector\\Pack_n.dds"] + [b""] * 5 + [b"textures\\CardCollector\\Pack_s.dds", b"", b""]
+    names = [b"textures\\CardCollector\\Packs\\Pack000_d.dds", b"textures\\CardCollector\\Pack_n.dds"] + [b""] * 5 + [b"textures\\CardCollector\\Pack_s.dds", b"", b""]
     old = []
     q = 4
     for _ in range(struct.unpack_from("<I", textures, 0)[0]):
@@ -102,6 +102,16 @@ def main():
     data = nif.write()
     open(out, "wb").write(data)
     assert Nif(data).write() == data
+    # every pack item's own: the same, with the texture the plugin paints for its set (src/Wrapper.cpp)
+    for i in range(128):
+        p = os.path.join(os.path.dirname(out), f"Packs/Pack{i:03d}.nif")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "wb").write(data.replace(b"Pack000_d.dds", b"Pack%03d_d.dds" % i))
+    # the one they start with, and keep if that texture can't be written
+    textures[:] = bytes(textures).replace(b"\x2a\x00\x00\x00textures\\CardCollector\\Packs\\Pack000_d.dds", b"\x21\x00\x00\x00textures\\CardCollector\\Pack_d.dds")
+    data = nif.write()
+    open(out, "wb").write(data)
+    assert Nif(data).write() == data and b"CardCollector\\Pack_d.dds" in data
     print("made", out, len(verts), "corners", len(tris), "triangles")
 
 

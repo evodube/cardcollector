@@ -27,5 +27,6 @@ namespace Overlay
 	void                 OnDataLoaded();   // translations, the cards, everything in the game
 	void                 OnGameLoaded();   // a save was loaded / new game
 	void                 OnPresent(IDXGISwapChain* a_swapChain);  // render thread, inside Present
+	std::vector<std::string> FontFiles();  // for the print on the packs: ours, then Windows' for the letters it lacks
 	int                  SehFilter(EXCEPTION_POINTERS* a_info, const char* a_where);
 }

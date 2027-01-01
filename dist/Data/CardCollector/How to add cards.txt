@@ -24,9 +24,18 @@ A NEW SET      Make a folder here with rarity folders in it. It gets its own pac
 Cards appear the next time you open the collection, without restarting the game. A new set's packs turn up in shops as
 they restock.
 
+THE PACK: NAME AND COLOR
+Every set's pack has its own color and its name printed on it, in the world, in the Pip-Boy and when it's opened. Without
+doing anything, that's the folder's name and a color of its own. To choose them, either
+    - in the game: F4SE Menu Framework > Card Collector > Settings > Your sets, or
+    - in Set.ini in the set's folder:   Name=Summer Swimsuits
+                                        Color=C2477F
+      (Color is RRGGBB, as any color picker gives it.)
+A long name goes on two lines. Packs the game has shown already may keep the old look until the next start.
+
 Extras, all optional, in the set's own folder:
     Set.ini         its name, color, price, rarity rates and more (see Series 1\Set.ini)
-    Pack.png        your own picture for the front of the pack (9 wide by 16 high; transparent edges are fine)
+    Pack.png        your own picture for the front of the pack, instead of the name and design (9 wide by 16 high)
     Pack Back.png   ... and for its back
     Card Back.png   your own card back (2 by 3)
 

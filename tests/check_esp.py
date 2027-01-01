@@ -55,4 +55,10 @@ want = {"Keyword": "KYWD", "Perk": "PERK", "Shop": "LVLI", "Often": "LVLI", "Sel
 for n, sig in want.items():
     assert forms[0x01000000 | ids[n]][0] == sig, n
 assert sum(s == "ALCH" for s, _ in forms.values()) == int(re.search(r"kPacks\s*=\s*(\d+)", h)[1])
+# every pack item's own model shows its own texture, which the plugin writes; the shared one is what there is before that
+for i in range(int(re.search(r"kPacks\s*=\s*(\d+)", h)[1])):
+    nif = open(os.path.join(ROOT, f"dist/Data/Meshes/CardCollector/Packs/Pack{i:03d}.nif"), "rb").read()
+    assert b"textures\\CardCollector\\Packs\\Pack%03d_d.dds" % i in nif
+    assert open(os.path.join(ROOT, f"dist/Data/Textures/CardCollector/Packs/Pack{i:03d}_d.dds"), "rb").read(36)[32:] != b"CCPK"
+assert b"textures\\CardCollector\\Pack_d.dds" in open(os.path.join(ROOT, "dist/Data/Meshes/CardCollector/Pack.nif"), "rb").read()
 print(len(forms), "records, plugin ok")

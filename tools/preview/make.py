@@ -85,7 +85,7 @@ def main():
     w, h = (sys.argv[5], sys.argv[6]) if len(sys.argv) > 6 else ("1280", "720")
     with tempfile.TemporaryDirectory() as work:
         exe = os.path.join(work, "preview")
-        src = [os.path.join(ROOT, p) for p in ("tools/preview/preview.cpp", "src/View.cpp", "src/Cards.cpp", "src/Etch.cpp")] + [os.path.join(imgui, f"imgui{p}.cpp") for p in ("", "_draw", "_tables", "_widgets")]
+        src = [os.path.join(ROOT, p) for p in ("tools/preview/preview.cpp", "src/View.cpp", "src/Cards.cpp", "src/Etch.cpp", "src/Wrapper.cpp")] + [os.path.join(imgui, f"imgui{p}.cpp") for p in ("", "_draw", "_tables", "_widgets")]
         subprocess.run(["g++", "-std=c++23", "-O3", "-march=native", "-DIMGUI_DEFINE_MATH_OPERATORS", "-I" + imgui, "-o", exe, *src], check=True)
         material(work, cards)
         silent = os.path.join(work, "silent.mp4")

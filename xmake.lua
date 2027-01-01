@@ -62,7 +62,7 @@ target("CardCollector", function()
     add_deps("CardCollectorWin")
     add_packages("imgui")
 
-    add_files("src/main.cpp", "src/Overlay.cpp", "src/View.cpp", "src/Game.cpp", "src/Pictures.cpp", "src/Video.cpp", "src/Media.cpp", "src/Audio.cpp", "src/Sounds.cpp", "src/Settings.cpp", "src/Lang.cpp", "src/LangFile.cpp")
+    add_files("src/main.cpp", "src/Overlay.cpp", "src/View.cpp", "src/Wrapper.cpp", "src/Game.cpp", "src/Pictures.cpp", "src/Video.cpp", "src/Media.cpp", "src/Audio.cpp", "src/Sounds.cpp", "src/Settings.cpp", "src/Lang.cpp", "src/LangFile.cpp")
     add_headerfiles("src/*.h", "src/Strings.inc")
     add_includedirs("src")
 

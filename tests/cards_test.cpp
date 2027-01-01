@@ -120,6 +120,20 @@ int main()
 	CHECK(d.Read(bytes) && d.have == c.have && d.unseen == c.unseen && d.opened == 3);
 	for (std::size_t n = 0; n < bytes.size(); ++n) { Collection e; CHECK(!e.Read(std::string_view(bytes).substr(0, n))); }
 
+	// ---- a set's name and color, from the settings page
+	{
+		const auto d = root / "Renamed";
+		Touch(d / "C/x.png");
+		const auto text = [&]() { std::ifstream f(d / "Set.ini", std::ios::binary); return std::string(std::istreambuf_iterator<char>(f), {}); };
+		const auto look = [&]() { const auto l = Library::Scan(root); return *l.Find("renamed"); };
+		CHECK(!look().ownColor && look().name == "Renamed");
+		CHECK(WriteSet(d, " Nuka Girls\n", 0x00FF7F) && look().name == "Nuka Girls" && look().ownColor && look().color == 0x00FF7F);
+		std::ofstream(d / "Set.ini", std::ios::binary) << "; my set\n;Name=Old\ncolor = 123456\nPrice=50\n";
+		CHECK(WriteSet(d, "New", 0xABCDEF) && text() == "; my set\nName=New\nColor=ABCDEF\nPrice=50\n" && look().price == 50);
+		CHECK(WriteSet(d, "", 0) && look().name == "Renamed" && look().ownColor && look().color == 0);
+		fs::remove_all(d);
+	}
+
 	// ---- slots: a set keeps its own whatever comes and goes
 	Slots sl;
 	CHECK(sl.Assign(lib, 128) && !sl.Assign(lib, 128));

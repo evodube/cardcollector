@@ -12,6 +12,7 @@ One DLL for Old-gen (1.10.163), Next-gen and Anniversary Edition (Dear-Modding C
 | `src/Cards.*` | the sets on disk, rarities, what a pack holds, the collection (no game code) |
 | `src/Etch.*` | the engraving on SSR, UR and LR cards, made from each card's own picture |
 | `src/View.*` | everything the player sees: opening a pack, the collection (Dear ImGui draw lists, no game code) |
+| `src/Wrapper.*` | paints each set's pack texture (color, name, emblem, count) for the model in the world; `tests/wrapper.sh` shows one without the game |
 | `src/Overlay.*` | runs the view in the game: Present, keyboard, mouse, controller, fonts (from Manga Reader) |
 | `src/Game.*` | packs in shops, containers and lying about, opening them, prices, the save, Papyrus |
 | `src/Pictures.*`, `src/Video.*`, `src/Sounds.*` | card pictures, moving cards (`Media`, `Audio`: Real Videos' player), sounds |

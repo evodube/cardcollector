@@ -76,7 +76,8 @@ namespace wc
 		Odds              odds{ -1, -1, -1, -1, -1, -1, -1 };  // this set's own chances; -1 = the settings'
 		int               perPack = 10;
 		int               price = 0;  // 0 = the settings'
-		std::uint32_t     color = 0;  // 0xRRGGBB, 0 = picked from its name
+		std::uint32_t     color = 0;  // its packs', 0xRRGGBB
+		bool              ownColor = false;  // from its Set.ini; otherwise one of PackColor's
 		bool              shops = true, world = true;
 		std::vector<Card> cards;  // rarest last, by name within a rarity
 
@@ -125,6 +126,14 @@ namespace wc
 		int                       Of(std::string_view a_folder) const;               // -1: none
 		bool                      Assign(const Library& a_lib, std::size_t a_most);  // true: something was added
 	};
+
+	// Colors for the packs of sets that don't say theirs, all well apart
+	inline constexpr std::size_t kPackColors = 16;
+	std::uint32_t                PackColor(std::size_t a_i);
+
+	// A set's Name and Color in its Set.ini, made if there's none; everything else in it stays as it is. An empty name: the
+	// folder's. False: it couldn't be written.
+	bool WriteSet(const fs::path& a_dir, const std::string& a_name, std::uint32_t a_color);
 
 	std::string Utf8(const fs::path& a_p);
 	fs::path    FromUtf8Path(const std::string& a_s);

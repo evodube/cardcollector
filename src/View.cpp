@@ -13,6 +13,7 @@
 #include "View.h"
 
 #include "Etch.h"
+#include "Wrapper.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -74,16 +75,6 @@ namespace wc
 			if (a_thick > 0) {
 				a_dl->AddPolyline(p, 8, a_border, ImDrawFlags_Closed, a_thick);
 			}
-		}
-
-		std::string Upper(std::string a_s)
-		{
-			for (auto& c : a_s) {
-				if (c >= 'a' && c <= 'z') {
-					c = static_cast<char>(c - 32);
-				}
-			}
-			return a_s;
 		}
 
 		int Tier(Rarity a_r)  // how much fuss is made of it
@@ -298,7 +289,7 @@ namespace wc
 			Mesh(a_p, w, a_h, pic.id, [&](float, float) { return IM_COL32(255, 255, 255, static_cast<int>(255 * a_alpha)); }, a, b, a_v0, a_v1, 0, jag0, jag1, a_u0, a_u1);
 		} else {
 			pic = _host->Art(a_front ? Art::Foil : Art::FoilBack);
-			const ImU32 c = Fade(Rgb(_set.color, 1.5f), a_alpha);
+			const ImU32 c = Fade(Rgb(FoilTint(_set.color)), a_alpha);
 			if (!a_front) {
 				std::swap(a.x, b.x);
 			}
@@ -338,15 +329,21 @@ namespace wc
 		const int    from = _dl->VtxBuffer.Size;
 		const float  px = a_h / 1024.0f, real = _u;
 		_u = px;  // text sizes: of the pack
-		const ImU32 ink = Fade(IM_COL32(255, 246, 228, 255), a_alpha), dark = Fade(IM_COL32(12, 8, 18, 255), 0.55f * a_alpha);
-		const auto  print = [&](float a_y, float a_size, const std::string& a_t, float a_space, float a_max) {
-			const float s = (std::min)(1.0f, a_max / (std::max)(1.0f, Width(_fonts.big, a_size, a_t, a_space) / px));
-			const float y = a_y + a_size * (1 - s) * 0.6f;  // a long name is made smaller, and stays on its line
-			Text(_fonts.big, a_size * s, flat + ImVec2(3 * px, (y + 4) * px), dark, a_t, 0.5f, a_space);
-			Text(_fonts.big, a_size * s, flat + ImVec2(0, y * px), ink, a_t, 0.5f, a_space);
+		const bool  light = LightFoil(_set.color);
+		const ImU32 dark = Fade(IM_COL32(24, 16, 30, 255), a_alpha), ink = light ? dark : Fade(IM_COL32(255, 246, 228, 255), a_alpha);
+		const auto  print = [&](const std::string& a_t, float a_y, float a_size, float a_space) {
+			if (!light) {
+				Text(_fonts.big, a_size, flat + ImVec2(3 * px, (a_y + 4) * px), Fade(dark, 0.55f), a_t, 0.5f, a_space);
+			}
+			Text(_fonts.big, a_size, flat + ImVec2(0, a_y * px), ink, a_t, 0.5f, a_space);
 		};
-		print(-388, 88, Upper(_set.name), 0.05f, 480);
-		print(312, 58, Upper(_host->F("pack.cards", { { "count", std::to_string(_set.perPack) } })), 0.12f, 480);
+		const auto wide = [&](const std::string& a_t, float a_space) { return Width(_fonts.big, 100, a_t, a_space) / (100 * px); };
+		for (const auto& l : LayName(Upper(_set.name), [&](const std::string& a_t) { return wide(a_t, kNameSpace); })) {
+			print(l.text, l.y, l.size, kNameSpace);
+		}
+		const auto  count = Upper(_host->F("pack.cards", { { "count", std::to_string(_set.perPack) } }));
+		const float cs = (std::min)(kCountSize, kPrintWidth / (std::max)(0.01f, wide(count, kCountSpace)));
+		print(count, kCountY + (kCountSize - cs) * 0.6f, cs, kCountSpace);
 		_u = real;
 		for (int i = from; i < _dl->VtxBuffer.Size; ++i) {
 			auto&        q = _dl->VtxBuffer[i];
@@ -664,7 +661,7 @@ namespace wc
 			(void)_host->Picture(Pulled(i), static_cast<int>(cardH));  // read them while the pack's being opened
 		}
 
-		const ImU32 tint = Rgb(_set.color, 1.5f);
+		const ImU32 tint = Rgb(FoilTint(_set.color));
 		Pose        p;
 		p.c = mid;
 		p.pitch = _tilt.y * 0.16f;

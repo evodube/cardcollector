@@ -10,6 +10,7 @@
 #include "Cards.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -230,6 +231,82 @@ namespace wc
 		return static_cast<int>(std::ranges::count(cards, a_r, &Card::rarity));
 	}
 
+	std::uint32_t PackColor(std::size_t a_i)
+	{
+		static constexpr std::uint32_t colors[kPackColors] = { 0x3E8FD0, 0xC2477F, 0x3DA38A, 0xD08A32, 0x8A5BD1, 0xB8433F, 0x5C9A3C, 0x4C62C9,
+			0xD9B23C, 0x38AFC4, 0xA83FB0, 0x8C5A3A, 0xC9CDD2, 0x2C2C34, 0xE58FA8, 0x6B7F4A };
+		return colors[a_i % kPackColors];
+	}
+
+	bool WriteSet(const fs::path& a_dir, const std::string& a_name, std::uint32_t a_color)
+	{
+		const auto               file = a_dir / L"Set.ini";
+		std::vector<std::string> lines;
+		bool                     bom = false, cr = true;
+		{
+			std::ifstream f(file, std::ios::binary);
+			std::string   line;
+			while (std::getline(f, line)) {
+				if (lines.empty()) {
+					if (line.starts_with("\xEF\xBB\xBF")) {
+						line.erase(0, 3);
+						bom = true;
+					}
+					cr = line.ends_with('\r');
+				}
+				if (line.ends_with('\r')) {
+					line.pop_back();
+				}
+				lines.push_back(line);
+			}
+		}
+		std::string name;
+		for (const char c : a_name) {
+			name += static_cast<unsigned char>(c) < 0x20 ? ' ' : c;
+		}
+		char color[8];
+		std::snprintf(color, sizeof color, "%06X", static_cast<unsigned>(a_color & 0xFFFFFF));
+		const auto put = [&](const char* a_key, const std::string& a_value) {
+			const std::string now = std::string(a_key) + "=" + a_value;
+			const auto        is = [&](const std::string& a_line, bool a_off) {
+                auto t = Trim(a_line);
+                if (a_off) {
+                    if (t.empty() || t[0] != ';') {
+                        return false;
+                    }
+                    t = Trim(std::string_view(t).substr(1));
+                }
+                const auto eq = t.find('=');
+                return eq != std::string::npos && Lower(Trim(std::string_view(t).substr(0, eq))) == Lower(a_key);
+			};
+			bool done = false;
+			for (const bool off : { false, true }) {  // the line that's there (the last one counts: all of them), or one that's switched off
+				for (auto& l : lines) {
+					if ((!off || !done) && is(l, off)) {
+						l = now;
+						done = true;
+					}
+				}
+				if (done) {
+					return;
+				}
+			}
+			lines.push_back(now);
+		};
+		put("Name", std::string(Trim(name)));
+		put("Color", color);
+
+		std::ofstream f(file, std::ios::binary | std::ios::trunc);
+		if (bom) {
+			f << "\xEF\xBB\xBF";
+		}
+		for (const auto& l : lines) {
+			f << l << (cr ? "\r\n" : "\n");
+		}
+		f.flush();
+		return f.good();
+	}
+
 	Library Library::Scan(const fs::path& a_root)
 	{
 		Library         lib;
@@ -279,6 +356,7 @@ namespace wc
 							col.erase(0, 1);
 						}
 						s.color = static_cast<std::uint32_t>(std::strtoul(col.c_str(), nullptr, 16)) & 0xFFFFFF;
+						s.ownColor = true;
 					}
 					s.shops = Yes(ini, "shops", true);
 					s.world = Yes(ini, "world", true);
@@ -316,14 +394,12 @@ namespace wc
 				return;
 			}
 			std::ranges::stable_sort(s.cards, [](const Card& a, const Card& b) { return a.rarity != b.rarity ? a.rarity < b.rarity : a.id < b.id; });
-			if (s.color == 0) {
-				// its own, always the same one for the same name
-				static constexpr std::uint32_t palette[] = { 0x3E8FD0, 0xC2477F, 0x3DA38A, 0x8A5BD1, 0xD08A32, 0xB8433F, 0x4C62C9, 0x5C9A3C };
-				std::uint32_t                  h = 2166136261u;
+			if (!s.ownColor) {  // (the game goes by the set's pack item instead: then no two are alike)
+				std::uint32_t h = 2166136261u;
 				for (const char c : key) {
 					h = (h ^ static_cast<unsigned char>(c)) * 16777619u;
 				}
-				s.color = palette[(h >> 8) % std::size(palette)];
+				s.color = PackColor(h >> 8);
 			}
 			lib.sets.push_back(std::move(s));
 		});

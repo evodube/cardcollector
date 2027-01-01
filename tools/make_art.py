@@ -201,8 +201,16 @@ def text(img, xy, s, size, fill, anchor="mm", spacing=0):
         x += f.getlength(c) + spacing
 
 
-def world_texture(back_art):
-    """512 x 512: front left, plain back right (each 256 x 512 seen as 5 x 9)"""
+def wear():
+    """the wasteland's been at it: dirt over the world texture, front on the left and back on the right"""
+    a = np.concatenate([np.clip((noise(512, 1024, 32, 20 + i) * 0.6 + noise(512, 1024, 8, 30 + i) * 0.4 - 0.52) * 3.2, 0, 1) for i in (0, 1)], 1)
+    out = np.dstack([np.full_like(a, c) for c in (74, 62, 46)] + [a * 0.28 * 255]).astype("u1")
+    return Image.fromarray(out).resize((512, 512), Image.LANCZOS)
+
+
+def world_texture(back_art, words=True):
+    """512 x 512: front left, plain back right (each 256 x 512 seen as 5 x 9). Only for when a set's own can't be made:
+    src/Wrapper.cpp paints those, in the set's color and with its name"""
     tint = np.array([205, 78, 132], "f4") / 160
     sheet = Image.new("RGB", (1024, 1024))
     for i, b in enumerate((False, True)):
@@ -212,15 +220,15 @@ def world_texture(back_art):
         if not b:
             art = back_art.resize((480, 480), Image.LANCZOS)
             im.alpha_composite(art, (16, 262))
-            text(im, (256, 176), "CARD COLLECTOR", 74, (255, 244, 224), spacing=2)
-            text(im, (256, 836), "10 CARDS", 62, (255, 244, 224), spacing=5)
-        # wear: the wasteland's been at it
-        im = np.asarray(im.convert("RGB"), "f4")
-        n = noise(512, 1024, 32, 20 + i) * 0.6 + noise(512, 1024, 8, 30 + i) * 0.4
-        dirt = np.clip((n - 0.52) * 3.2, 0, 1)[..., None] * 0.42
-        im = im * 0.86 * (1 - dirt) + np.array([74, 62, 46], "f4") * dirt
-        sheet.paste(Image.fromarray(np.clip(im, 0, 255).astype("u1")), (512 * i, 0))
-    return sheet.resize((512, 512), Image.LANCZOS)
+            if words:
+                text(im, (256, 176), "CARD COLLECTOR", 74, (255, 244, 224), spacing=2)
+                text(im, (256, 836), "10 CARDS", 62, (255, 244, 224), spacing=5)
+        im = Image.fromarray((np.asarray(im.convert("RGB"), "f4") * 0.86).astype("u1"))
+        sheet.paste(im, (512 * i, 0))
+    sheet = sheet.resize((512, 512), Image.LANCZOS)
+    dirt = wear()
+    sheet.paste(dirt, (0, 0), dirt)
+    return sheet
 
 
 def dds(img, path, kind):
@@ -274,6 +282,7 @@ def main():
     foil(True).save(os.path.join(ART, "FoilBack.png"), optimize=True)
     emb = emblem()
     emb.save(os.path.join(ART, "Emblem.png"), optimize=True)
+    wear().save(os.path.join(ART, "Wear.png"), optimize=True)
     d = world_texture(emb)
     dds(d, os.path.join(TEX, "Pack_d.dds"), "DXT1")
     # bumps from the foil's own shading; a shiny wrapper (red: how strong, green: how sharp)
@@ -282,9 +291,12 @@ def main():
     n = np.dstack([-gx, -gy, np.ones_like(gx)])
     n /= np.linalg.norm(n, axis=2, keepdims=True)
     dds(Image.fromarray(((n * 0.5 + 0.5) * 255).astype("u1")), os.path.join(TEX, "Pack_n.dds"), "ATI2")
-    lum = np.asarray(d.convert("L"), "f4")
+    lum = np.asarray(world_texture(emb, False).convert("L"), "f4")  # (every set's packs share it: no words)
     dds(Image.fromarray(np.dstack([np.clip(70 + lum * 0.5, 0, 255), np.full_like(lum, 165), np.zeros_like(lum)]).astype("u1")), os.path.join(TEX, "Pack_s.dds"), "ATI2")
-    d.save("/tmp/pack_d.png")
+    # a place for every pack item's own texture: the plugin writes it (and doesn't use it before it has)
+    os.makedirs(os.path.join(TEX, "Packs"), exist_ok=True)
+    for i in range(128):
+        dds(Image.new("RGB", (4, 4), (120, 50, 80)), os.path.join(TEX, f"Packs/Pack{i:03d}_d.dds"), "DXT1")
 
 
 if __name__ == "__main__":

@@ -538,6 +538,8 @@ namespace Overlay
 			return ranges;
 		}
 
+		constexpr const wchar_t* kBoldFonts[] = { L"seguisb.ttf", L"msyhbd.ttc", L"msjhbd.ttc", L"YuGothB.ttc", L"malgunbd.ttf", L"segoeui.ttf", L"msyh.ttc", L"msjh.ttc", L"YuGothM.ttc", L"malgun.ttf", L"simsun.ttc", L"msgothic.ttc" };
+
 		void ApplyFonts()
 		{
 			auto& io = ImGui::GetIO();
@@ -581,7 +583,7 @@ namespace Overlay
                 if (extra.empty()) {
                     return;
                 }
-                static const wchar_t* bold[] = { L"seguisb.ttf", L"msyhbd.ttc", L"msjhbd.ttc", L"YuGothB.ttc", L"malgunbd.ttf", L"segoeui.ttf", L"msyh.ttc", L"msjh.ttc", L"YuGothM.ttc", L"malgun.ttf", L"simsun.ttc", L"msgothic.ttc" };
+                static const auto&     bold = kBoldFonts;
                 static const wchar_t* medium[] = { L"segoeui.ttf", L"msyh.ttc", L"msjh.ttc", L"YuGothM.ttc", L"malgun.ttf", L"seguisb.ttf", L"msyhbd.ttc", L"simsun.ttc", L"msgothic.ttc" };
                 const auto            list = a_bold ? std::span<const wchar_t* const>(bold) : std::span<const wchar_t* const>(medium);
                 for (const wchar_t* name : list) {
@@ -789,6 +791,18 @@ namespace Overlay
 	const DebugSwitches& GetDebugSwitches() { return g_dbg; }
 
 	bool InstallInput() { return Input::Install(&OnInputEvent, g_dbg.lowLevelHooks); }
+
+	std::vector<std::string> FontFiles()
+	{
+		std::error_code          ec;
+		std::vector<std::string> out{ ToUtf8(fs::absolute(fs::path(L"Data\\F4SE\\Plugins\\CardCollector\\Fonts\\BarlowCondensed-SemiBold.ttf"), ec).wstring()) };
+		wchar_t                  winDir[MAX_PATH]{};
+		::GetWindowsDirectoryW(winDir, MAX_PATH);
+		for (const wchar_t* name : kBoldFonts) {
+			out.push_back(ToUtf8((fs::path(winDir) / L"Fonts" / name).wstring()));
+		}
+		return out;
+	}
 
 	void OnDataLoaded()
 	{

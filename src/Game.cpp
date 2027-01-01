@@ -9,10 +9,12 @@
 
 #include "Game.h"
 
+#include "Decode.h"
 #include "Forms.h"
 #include "Lang.h"
 #include "Overlay.h"
 #include "Settings.h"
+#include "Wrapper.h"
 
 namespace wc::game
 {
@@ -157,6 +159,171 @@ namespace wc::game
 			}
 		}
 
+		// ---------------------------------------------------------------- each set's own pack: its color, with its name on it
+		// Painted into the texture of its pack item's model, before the game first loads that. Only when something about it has
+		// changed: the file says what it was made from.
+		struct PackJob
+		{
+			int            slot = 0;
+			const CardSet* set = nullptr;
+			std::uint64_t  mark = 0;
+			fs::path       file;
+			bool           ready = false;  // there's a texture of the set's to show
+		};
+
+		Pixels ReadPixels(const fs::path& a_file, int a_most = 1024)
+		{
+			std::ifstream                   f(a_file, std::ios::binary);
+			const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+			Decode::Image                   img;
+			std::string                     error;
+			if (bytes.empty() || !Decode::Pixels(bytes.data(), bytes.size(), a_most, a_most, img, error)) {
+				spdlog::warn("Packs: {} can't be used ({})", Utf8(a_file), bytes.empty() ? "not there" : error);
+				return {};
+			}
+			return { img.w, img.h, std::move(img.rgba) };
+		}
+
+		std::uint64_t MarkOf(const CardSet& a_set, const std::string& a_count)
+		{
+			std::uint64_t h = 14695981039346656037ull;
+			const auto    add = [&](std::string_view a_s) {
+                for (const char c : a_s) {
+                    h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ull;
+                }
+                h = (h ^ 0xFF) * 1099511628211ull;
+			};
+			add("1");  // (one more whenever PaintWrapper paints something else)
+			add(a_set.name);
+			add(a_count);
+			add(std::to_string(a_set.color));
+			for (const auto& p : { a_set.packFront, a_set.packBack }) {
+				std::error_code ec;
+				add(p.empty() ? std::string() : std::format("{} {} {}", Utf8(p), fs::file_size(p, ec), fs::last_write_time(p, ec).time_since_epoch().count()));
+			}
+			return h ? h : 1;
+		}
+
+		void PaintPacks(const Library& a_lib)
+		{
+			const fs::path       dir = L"Data\\Textures\\CardCollector\\Packs";
+			std::vector<PackJob> all;
+			std::size_t          due = 0;
+			const auto           count = [](const CardSet& a_set) { return F("pack.cards", { { "count", std::to_string(a_set.perPack) } }); };
+			for (const auto& s : a_lib.sets) {
+				const int slot = g_slots.Of(s.folder);
+				if (slot < 0 || slot >= static_cast<int>(forms::kPacks) || !g_items[slot]) {
+					continue;
+				}
+				PackJob       j{ slot, &s, MarkOf(s, count(s)), dir / std::format("Pack{:03}_d.dds", slot), false };
+				std::uint8_t  head[kWrapperHead]{};
+				std::ifstream f(j.file, std::ios::binary);
+				f.read(reinterpret_cast<char*>(head), sizeof head);
+				const auto was = WrapperMark(head, static_cast<std::size_t>(f.gcount()));
+				j.ready = was != 0;
+				due += was != j.mark;
+				if (was == j.mark) {
+					j.mark = 0;
+				}
+				all.push_back(std::move(j));
+			}
+			if (due) {
+				std::atomic<std::size_t> next{ 0 }, painted{ 0 };
+				const auto               start = std::chrono::steady_clock::now();
+				// on threads of their own (Windows' picture decoders want one set up for them), which are waited for
+				Pixels            foil, foilBack, emblem, wear;
+				std::atomic<bool> read{ false };
+				const auto        work = [&]() {
+                    for (std::size_t i; (i = next++) < all.size();) {
+                        auto& j = all[i];
+                        if (!j.mark) {
+                            continue;
+                        }
+                        try {
+                            const auto front = j.set->packFront.empty() ? Pixels{} : ReadPixels(j.set->packFront);
+                            const auto back = j.set->packBack.empty() ? Pixels{} : ReadPixels(j.set->packBack);
+                            Wrapper    w;
+                            w.name = Upper(j.set->name);
+                            w.count = Upper(count(*j.set));
+                            w.color = j.set->color;
+                            w.foil = &foil;
+                            w.foilBack = &foilBack;
+                            w.emblem = &emblem;
+                            w.wear = &wear;
+                            w.front = &front;
+                            w.back = &back;
+                            w.fonts = Overlay::FontFiles();
+                            auto dds = PaintWrapper(w, j.mark);
+                            if (dds.empty()) {
+                                continue;
+                            }
+                            std::error_code ec;
+                            fs::create_directories(j.file.parent_path(), ec);
+                            std::ofstream f(j.file, std::ios::binary | std::ios::trunc);
+                            if (!f) {
+                                spdlog::warn("Packs: {} can't be written now", Utf8(j.file));  // (an older one's still there, whole)
+                                continue;
+                            }
+                            // its mark goes in last: a file that's cut short is never taken for a good one
+                            const std::vector<char> mark(dds.begin() + kWrapperMarkAt, dds.begin() + kWrapperMarkAt + 8);
+                            std::fill_n(dds.begin() + kWrapperMarkAt, 8, std::uint8_t{ 0 });
+                            f.write(reinterpret_cast<const char*>(dds.data()), static_cast<std::streamsize>(dds.size()));
+                            f.flush();
+                            j.ready = false;
+                            if (f.good()) {
+                                f.seekp(static_cast<std::streamoff>(kWrapperMarkAt));
+                                f.write(mark.data(), 8);
+                                f.flush();
+                                j.ready = f.good();
+                            }
+                            painted += j.ready;
+                            if (!j.ready) {
+                                spdlog::warn("Packs: {} couldn't be written", Utf8(j.file));
+                            }
+                        } catch (const std::exception& e) {
+                            j.ready = false;
+                            spdlog::warn("Packs: {}: {}", j.set->folder, e.what());
+                        }
+                    }
+				};
+				const auto thread = [&](bool a_first) {
+					Decode::ThreadInit();
+					if (a_first) {
+						const fs::path art = L"Data\\F4SE\\Plugins\\CardCollector\\Art";
+						try {
+							foil = ReadPixels(art / L"Foil.png");
+							foilBack = ReadPixels(art / L"FoilBack.png");
+							emblem = ReadPixels(art / L"Emblem.png");
+							wear = ReadPixels(art / L"Wear.png");
+						} catch (const std::exception& e) {
+							spdlog::warn("Packs: {}", e.what());  // (without the foil nothing's painted)
+						}
+						read = true;
+						read.notify_all();
+					} else {
+						read.wait(false);
+					}
+					work();
+					Decode::ThreadShutdown();
+				};
+				{
+					std::vector<std::jthread> threads;
+					const auto                n = std::clamp<std::size_t>(std::thread::hardware_concurrency() / 2, 1, (std::min)(due, std::size_t{ 8 }));
+					for (std::size_t i = 0; i < n; ++i) {
+						threads.emplace_back(thread, i == 0);
+					}
+				}
+				spdlog::info("Packs: {} of {} painted, in {} ms", painted.load(), due, std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+			}
+			for (const auto& j : all) {
+				const auto model = j.ready ? std::format("CardCollector\\Packs\\Pack{:03}.nif", j.slot) : std::string("CardCollector\\Pack.nif");
+				auto*      has = static_cast<RE::TESModel*>(g_items[j.slot]);
+				if (!has->model.c_str() || model != has->model.c_str()) {
+					has->model = model.c_str();
+				}
+			}
+		}
+
 		// The card folders, and everything that follows from them: names, prices, which packs there are
 		void ReadCards()
 		{
@@ -164,8 +331,11 @@ namespace wc::game
 			if (g_slots.Assign(*lib, forms::kPacks) && !g_slots.Save(kSlotsFile)) {
 				spdlog::warn("Couldn't write {}: sets added later may get other sets' packs", Utf8(kSlotsFile));
 			}
-			for (const auto& s : lib->sets) {
+			for (auto& s : lib->sets) {
 				const int slot = g_slots.Of(s.folder);
+				if (slot >= 0 && !s.ownColor) {
+					s.color = PackColor(static_cast<std::size_t>(slot));
+				}
 				if (slot < 0 || slot >= static_cast<int>(forms::kPacks)) {
 					lib->problems.push_back(s.folder + ": no pack item left for it (" + std::to_string(forms::kPacks) + " sets at most)");
 					continue;
@@ -175,6 +345,7 @@ namespace wc::game
 					AddToLists(slot, s);
 				}
 			}
+			PaintPacks(*lib);
 			ApplyPrices(*lib);
 			std::shared_ptr<const Library> was;
 			{
@@ -691,6 +862,8 @@ namespace wc::game
 	{
 		OnMain([]() { Fenced(kCount, "CountPacks", []() { CountPacks(); return true; }); });
 	}
+
+	fs::path SetFolder(const std::string& a_folder) { return kRoot / FromUtf8Path(a_folder); }
 
 	void Refresh()
 	{

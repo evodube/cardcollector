@@ -17,6 +17,8 @@ its own licence, reproduced or referenced below.
 4. Barlow Condensed font - The Barlow Project Authors (Jeremy Tribby) - SIL Open Font License 1.1
    Licence text ships next to the fonts in Data/F4SE/Plugins/CardCollector/Fonts.
 5. F4SE Menu Framework API header (optional at run time: the settings page is only added when it is installed)
+6. stb_dxt - Sean Barrett, Fabian Giesen, Yann Collet - public domain / MIT licence
+   https://github.com/nothings/stb
 
 Sounds, all CC0 1.0 (public domain, no credit asked for - thank you all the same):
    Casino Audio - Kenney, https://kenney.nl
